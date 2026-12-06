@@ -1,0 +1,2227 @@
+<!doctype html>
+<!--
+  الكرسي الساخن — لعبة أسئلة سريعة أونلاين (RTL) لصاحبها YasserElHadary.
+  ملف واحد مستقل: كل الكود والستايل جوّاه، ومفيش أي مكتبة خارجية.
+  الغرفة والتبادل بيستخدموا خدمة ntfy العامة (pub/sub)، وبعد كده الاتصال
+  بين اللاعبين مباشر (WebRTC) للسرعة والصوت. لو المباشر فشل، اللعب بيكمل
+  عبر نفس القناة، والصوت بس هو اللي بيقف.
+  النشر على GitHub Pages: ارفع الملف ده باسم index.html (أو أي اسم .html)
+  في الريبو، وبعدين Settings > Pages > Branch: main / root.
+-->
+<html lang="ar" dir="rtl" data-theme="blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1424">
+<meta name="description" content="الكرسي الساخن — أسئلة سريعة ووقت قصير، أونلاين مع أصحابك بصوت.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>الكرسي الساخن — YasserElHadary</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<style>
+/* style.css — الكرسي الساخن */
+* { -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+html {
+  --bg: #0a1424; --bg2: #060d18; --panel: #101d31; --panel2: #0c1729;
+  --line: #2a4066; --line2: #24436e; --cell: #12233c;
+  --text: #eaf2ff; --muted: #a9bcd8; --muted2: #7f95b5;
+  --accent: #f5c453; --accent-fg: #231a04;
+  --ok-bg: #1e3a24; --ok-fg: #7fe3a9; --ok-bd: #2f6b3a;
+  --bad-bg: #3a1520; --bad-fg: #ff9aa8; --bad-bd: #7e2a3a;
+  --fire: #ff7a2f;
+}
+html[data-theme="green"] {
+  --bg: #06140d; --bg2: #040c08; --panel: #0d2418; --panel2: #0a1d13;
+  --line: #1f4a30; --line2: #1b4630; --cell: #0f2a1c;
+  --text: #e9fff2; --muted: #a7cdb8; --muted2: #7ba894;
+  --accent: #8ef0a8; --accent-fg: #06240f;
+  --ok-bg: #12341f; --ok-fg: #8ef0a8; --ok-bd: #2f7a4a;
+  --bad-bg: #3a1518; --bad-fg: #ffa3a3; --bad-bd: #7e2a2a;
+}
+html[data-theme="purple"] {
+  --bg: #100a20; --bg2: #0a0616; --panel: #1a1030; --panel2: #150c28;
+  --line: #3a2a5e; --line2: #35265a; --cell: #221540;
+  --text: #f2ecff; --muted: #bfb0dd; --muted2: #9481b8;
+  --accent: #d4a7ff; --accent-fg: #1d0a33;
+  --ok-bg: #1d2a3e; --ok-fg: #9be8ff; --ok-bd: #2c5a72;
+  --bad-bg: #3a1530; --bad-fg: #ff9ad2; --bad-bd: #7e2a5a;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.hs-app {
+  max-width: 480px; margin: 0 auto;
+  padding: 14px 14px calc(20px + env(safe-area-inset-bottom));
+  box-sizing: border-box; text-align: center;
+}
+.hs-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.hs-top-l { display: flex; gap: 6px; align-items: center; }
+.hs-ico {
+  width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font-size: 17px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+}
+.hs-ico.on { border-color: var(--accent); color: var(--accent); }
+.hs-badge {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+  color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 10px;
+}
+.hs-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted2); }
+.hs-badge.ok .hs-dot { background: var(--ok-fg); box-shadow: 0 0 8px var(--ok-fg); }
+.hs-badge.warn .hs-dot { background: var(--accent); }
+.hs-badge.bad .hs-dot { background: var(--bad-fg); }
+
+.hs-hero { font-size: 54px; line-height: 1; margin: 16px 0 2px; }
+.hs-title { font-size: 30px; font-weight: 900; margin: 4px 0 2px; color: var(--accent); letter-spacing: -.5px; }
+.hs-sub { color: var(--muted); font-size: 14.5px; margin: 0 0 16px; line-height: 1.6; }
+.hs-credit { font-size: 12px; color: var(--muted2); letter-spacing: .4px; direction: ltr; margin-top: 14px; }
+.hs-credit b { color: var(--accent); font-weight: 800; }
+
+.hs-field { text-align: right; margin-bottom: 10px; }
+.hs-label { font-size: 12.5px; color: var(--muted); font-weight: 700; margin: 0 4px 6px; display: block; }
+.hs-input {
+  width: 100%; box-sizing: border-box; padding: 14px 16px; font-size: 17px;
+  border-radius: 14px; border: 2px solid var(--line); background: var(--panel);
+  color: var(--text); text-align: center; outline: none; font-family: inherit;
+}
+.hs-input:focus { border-color: var(--accent); }
+.hs-input.code { text-transform: uppercase; letter-spacing: 6px; font-weight: 800; direction: ltr; font-size: 22px; }
+
+.hs-btn {
+  display: block; width: 100%; padding: 15px 16px; font-size: 17px; font-weight: 800;
+  border: none; border-radius: 14px; cursor: pointer; margin-bottom: 10px;
+  text-decoration: none; box-sizing: border-box; font-family: inherit; color: var(--text);
+  background: var(--line2); transition: transform .06s ease, opacity .15s ease;
+}
+.hs-btn:active { transform: scale(.985); }
+.hs-btn:disabled { opacity: .45; cursor: default; }
+.hs-btn-main { background: var(--accent); color: var(--accent-fg); }
+.hs-btn-ghost { background: transparent; color: var(--muted); font-size: 14.5px; font-weight: 700; }
+.hs-btn-line { background: var(--panel); border: 2px solid var(--line); }
+.hs-btn-sm { padding: 11px 14px; font-size: 15px; }
+.hs-row2 { display: flex; gap: 10px; }
+.hs-row2 > * { flex: 1; }
+
+.hs-code {
+  font-size: 44px; font-weight: 900; letter-spacing: 10px; color: var(--accent);
+  background: var(--panel); border: 2px dashed var(--accent); border-radius: 16px;
+  padding: 14px 10px 14px 20px; margin: 12px 0; direction: ltr;
+}
+.hs-hint { font-size: 13px; color: var(--muted2); line-height: 1.7; margin: 8px 0; }
+.hs-warn { font-size: 13.5px; color: #ffb04d; line-height: 1.7; margin: 8px 0; }
+.hs-err { font-size: 13.5px; color: var(--bad-fg); line-height: 1.7; margin: 8px 0; }
+.hs-ok { font-size: 13.5px; color: var(--ok-fg); line-height: 1.7; margin: 8px 0; }
+
+.hs-list { text-align: right; margin: 12px 0; }
+.hs-p {
+  display: flex; align-items: center; gap: 10px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin-bottom: 7px;
+  font-size: 14.5px;
+}
+.hs-p.hot { border-color: var(--accent); background: var(--line2); }
+.hs-p.out { opacity: .5; }
+.hs-p-n { font-weight: 800; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-p-tag { font-size: 11px; color: var(--muted2); font-weight: 700; }
+.hs-p-pts { font-weight: 900; color: var(--accent); font-size: 15px; }
+.hs-hp { letter-spacing: 1px; font-size: 12px; }
+.hs-mic { font-size: 13px; opacity: .85; }
+
+.hs-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px; margin: 12px 0; text-align: right;
+}
+.hs-cat {
+  display: inline-block; font-size: 11.5px; font-weight: 800; color: var(--accent);
+  background: var(--cell); border-radius: 999px; padding: 3px 10px; margin-bottom: 8px;
+}
+.hs-q { font-size: 20px; font-weight: 800; line-height: 1.55; margin: 0; }
+
+.hs-timer { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.hs-tbar { flex: 1; height: 10px; background: var(--cell); border-radius: 999px; overflow: hidden; }
+.hs-tfill { height: 100%; width: 100%; background: var(--accent); border-radius: 999px; transition: width .12s linear; }
+.hs-tfill.low { background: #ff6b5b; }
+.hs-tnum { font-size: 19px; font-weight: 900; color: var(--accent); min-width: 34px; direction: ltr; }
+.hs-tnum.low { color: #ff6b5b; }
+
+.hs-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 10px 0; }
+.hs-opt {
+  position: relative; padding: 16px 10px 16px 34px; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--cell); color: var(--text); font-size: 15.5px; font-weight: 700; line-height: 1.4;
+  cursor: pointer; font-family: inherit; min-height: 62px; text-align: right;
+  display: flex; align-items: center; justify-content: flex-start;
+}
+.hs-opt:disabled { cursor: default; }
+.hs-opt .k {
+  position: absolute; left: 8px; top: 8px; width: 20px; height: 20px; border-radius: 7px;
+  background: var(--panel); color: var(--muted); font-size: 11.5px; font-weight: 900;
+  display: flex; align-items: center; justify-content: center;
+}
+.hs-opt.is-right { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-fg); }
+.hs-opt.is-wrong { background: var(--bad-bg); border-color: var(--bad-bd); color: var(--bad-fg); }
+.hs-opt.is-dim { opacity: .5; }
+.hs-opt.is-mine { border-color: var(--accent); }
+.hs-opt:active:not(:disabled) { transform: scale(.985); }
+
+.hs-banner { border-radius: 14px; padding: 13px; font-size: 17px; font-weight: 800; margin: 12px 0 6px; line-height: 1.5; }
+.hs-b-turn { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-bd); }
+.hs-b-wait { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+.hs-b-right { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-bd); }
+.hs-b-wrong { background: var(--bad-bg); color: var(--bad-fg); border: 1px solid var(--bad-bd); }
+.hs-b-win { background: #3a3110; color: #ffd94d; border: 1px solid #8a7a1e; }
+.hs-b-steal { background: var(--line2); color: var(--accent); border: 1px dashed var(--accent); }
+
+.hs-big { font-size: 44px; line-height: 1; margin: 4px 0; }
+.hs-stealbtn {
+  width: 100%; padding: 18px; border-radius: 16px; border: 2px dashed var(--accent);
+  background: var(--panel); color: var(--accent); font-size: 20px; font-weight: 900;
+  cursor: pointer; margin: 8px 0; font-family: inherit;
+}
+.hs-stealbtn:disabled { opacity: .5; }
+
+.hs-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+.hs-chip {
+  padding: 9px 13px; border-radius: 12px; border: 2px solid var(--line); background: var(--cell);
+  color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+.hs-chip.on { border-color: var(--accent); background: var(--line2); color: var(--accent); }
+.hs-set { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 10px 0; text-align: right; }
+.hs-set-t { font-size: 12.5px; font-weight: 800; color: var(--muted); margin: 2px 0 7px; }
+
+.hs-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 22px; z-index: 40;
+  background: var(--panel); border: 1px solid var(--accent); color: var(--text);
+  padding: 11px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 700;
+  max-width: 88vw; box-shadow: 0 8px 24px #0008; text-align: center;
+}
+.hs-overlay {
+  position: fixed; inset: 0; background: #040a12e6; z-index: 50;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.hs-modal { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; max-width: 380px; width: 100%; box-sizing: border-box; }
+.hs-modal h3 { margin: 0 0 10px; font-size: 18px; }
+.hs-pulse { animation: hsPulse 1.1s ease-in-out infinite; }
+@keyframes hsPulse { 0%, 100% { box-shadow: 0 0 0 0 #f5c45300; } 50% { box-shadow: 0 0 0 4px #f5c45333; } }
+.hs-shake { animation: hsShake .35s ease; }
+@keyframes hsShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.hs-pop { animation: hsPop .3s ease; }
+@keyframes hsPop { 0% { transform: scale(.92); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+.hs-flame { display: inline-block; animation: hsFlame .8s ease-in-out infinite alternate; }
+@keyframes hsFlame { from { transform: translateY(0) scale(1); } to { transform: translateY(-2px) scale(1.12); } }
+.hs-rule { text-align: right; font-size: 13.5px; line-height: 1.9; color: var(--muted); margin: 6px 0; }
+.hs-rule b { color: var(--text); }
+.hs-sep { height: 1px; background: var(--line); margin: 14px 0; }
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* questions.js — بنك أسئلة الكرسي الساخن (٤ اختيارات لكل سؤال) */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.HSQLIST = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  function Q(c, q, o, a) { return { c: c, q: q, o: o, a: a === undefined ? 0 : a }; }
+
+  return [
+    /* ===== جغرافيا ===== */
+    Q('جغرافيا', 'عاصمة فرنسا إيه؟', ['باريس', 'ليون', 'نيس', 'مرسيليا']),
+    Q('جغرافيا', 'عاصمة اليابان إيه؟', ['طوكيو', 'بكين', 'سيول', 'بانكوك']),
+    Q('جغرافيا', 'عاصمة إيطاليا إيه؟', ['روما', 'ميلانو', 'نابولي', 'تورينو']),
+    Q('جغرافيا', 'عاصمة إسبانيا إيه؟', ['مدريد', 'برشلونة', 'فالنسيا', 'إشبيلية']),
+    Q('جغرافيا', 'عاصمة تركيا إيه؟', ['أنقرة', 'إسطنبول', 'إزمير', 'بورصة']),
+    Q('جغرافيا', 'عاصمة السعودية إيه؟', ['الرياض', 'جدة', 'مكة', 'الدمام']),
+    Q('جغرافيا', 'عاصمة المغرب إيه؟', ['الرباط', 'الدار البيضاء', 'مراكش', 'فاس']),
+    Q('جغرافيا', 'عاصمة الإمارات إيه؟', ['أبوظبي', 'دبي', 'الشارقة', 'العين']),
+    Q('جغرافيا', 'عاصمة الأردن إيه؟', ['عمّان', 'إربد', 'الزرقاء', 'العقبة']),
+    Q('جغرافيا', 'عاصمة لبنان إيه؟', ['بيروت', 'طرابلس', 'صيدا', 'جبيل']),
+    Q('جغرافيا', 'عاصمة أمريكا إيه؟', ['واشنطن', 'نيويورك', 'لوس أنجلوس', 'شيكاغو']),
+    Q('جغرافيا', 'عاصمة كندا إيه؟', ['أوتاوا', 'تورونتو', 'مونتريال', 'فانكوفر']),
+    Q('جغرافيا', 'عاصمة ألمانيا إيه؟', ['برلين', 'ميونخ', 'هامبورغ', 'كولونيا']),
+    Q('جغرافيا', 'عاصمة اليونان إيه؟', ['أثينا', 'سالونيك', 'باتراس', 'هيراكليون']),
+    Q('جغرافيا', 'عاصمة البرازيل إيه؟', ['برازيليا', 'ريو دي جانيرو', 'ساو باولو', 'سلفادور']),
+    Q('جغرافيا', 'عاصمة أستراليا إيه؟', ['كانبيرا', 'سيدني', 'ملبورن', 'بيرث']),
+    Q('جغرافيا', 'أطول نهر في العالم؟', ['النيل', 'الأمازون', 'المسيسيبي', 'اليانغتسي']),
+    Q('جغرافيا', 'أكبر قارة في العالم؟', ['آسيا', 'أفريقيا', 'أوروبا', 'أمريكا الشمالية']),
+    Q('جغرافيا', 'أصغر قارة في العالم؟', ['أستراليا', 'أوروبا', 'أنتاركتيكا', 'أمريكا الجنوبية']),
+    Q('جغرافيا', 'أكبر محيط في العالم؟', ['الهادي', 'الأطلسي', 'الهندي', 'المتجمد الشمالي']),
+    Q('جغرافيا', 'أعلى جبل في العالم؟', ['إيفرست', 'كليمنجارو', 'مونت بلانك', 'كي ٢']),
+    Q('جغرافيا', 'أكبر صحراء حارة في العالم؟', ['الصحراء الكبرى', 'الربع الخالي', 'جوبي', 'كالاهاري']),
+    Q('جغرافيا', 'أكبر دولة في العالم مساحة؟', ['روسيا', 'كندا', 'الصين', 'أمريكا']),
+    Q('جغرافيا', 'أصغر دولة في العالم؟', ['الفاتيكان', 'موناكو', 'مالطا', 'سان مارينو']),
+    Q('جغرافيا', 'البحر اللي بين مصر والسعودية؟', ['البحر الأحمر', 'البحر المتوسط', 'البحر العربي', 'البحر الميت']),
+    Q('جغرافيا', 'البحر الميت بين إيه؟', ['الأردن وفلسطين', 'مصر وليبيا', 'تركيا وسوريا', 'لبنان وقبرص']),
+    Q('جغرافيا', 'قناة السويس بتربط إيه بإيه؟', ['الأحمر بالمتوسط', 'الأحمر بالعربي', 'المتوسط بالأسود', 'الأسود بقزوين']),
+    Q('جغرافيا', 'الدولة اللي شكلها زي البوت؟', ['إيطاليا', 'اليونان', 'البرتغال', 'كرواتيا']),
+    Q('جغرافيا', 'فين برج إيفل؟', ['باريس', 'لندن', 'روما', 'برلين']),
+    Q('جغرافيا', 'أطول نهر في أفريقيا؟', ['النيل', 'الكونغو', 'النيجر', 'الزمبيزي']),
+
+    /* ===== علوم ===== */
+    Q('علوم', 'الكوكب الأحمر إيه؟', ['المريخ', 'الزهرة', 'المشتري', 'عطارد']),
+    Q('علوم', 'أكبر كوكب في المجموعة الشمسية؟', ['المشتري', 'زحل', 'نبتون', 'الأرض']),
+    Q('علوم', 'الكوكب الأقرب للشمس؟', ['عطارد', 'الزهرة', 'الأرض', 'المريخ']),
+    Q('علوم', 'كام كوكب في المجموعة الشمسية؟', ['٨', '٧', '٩', '١٠']),
+    Q('علوم', 'الغاز اللي بنتنفسه؟', ['الأكسجين', 'النيتروجين', 'الهيدروجين', 'ثاني أكسيد الكربون']),
+    Q('علوم', 'الرمز الكيميائي للماء؟', ['H2O', 'CO2', 'O2', 'NaCl']),
+    Q('علوم', 'الماء بيتجمد عند كام درجة مئوية؟', ['٠', '١٠', '‏-١٠', '١٠٠']),
+    Q('علوم', 'أسرع حيوان بري؟', ['الفهد', 'الأسد', 'الحصان', 'الغزال']),
+    Q('علوم', 'أكبر حيوان في العالم؟', ['الحوت الأزرق', 'الفيل', 'القرش الأبيض', 'الزرافة']),
+    Q('علوم', 'كام عظمة في جسم الإنسان البالغ؟', ['٢٠٦', '١٨٠', '٣٠٠', '٢٥٠']),
+    Q('علوم', 'الصوت أسرع في إيه؟', ['الحديد', 'الماء', 'الهواء', 'الفراغ']),
+    Q('علوم', 'إيه اللي بيعمل التمثيل الضوئي؟', ['النبات', 'الحيوان', 'الإنسان', 'الحجر']),
+    Q('علوم', 'أقرب نجم للأرض؟', ['الشمس', 'القمر', 'الشعرى', 'النجم القطبي']),
+    Q('علوم', 'أطول عظمة في جسم الإنسان؟', ['الفخذ', 'الساق', 'العضد', 'العمود الفقري']),
+    Q('علوم', 'فيتامين الشمس؟', ['فيتامين د', 'فيتامين سي', 'فيتامين أ', 'فيتامين ب١٢']),
+    Q('علوم', 'الدم لونه أحمر بسبب إيه؟', ['الحديد', 'النحاس', 'الكالسيوم', 'الصوديوم']),
+    Q('علوم', 'كام حجرة في قلب الإنسان؟', ['٤', '٢', '٣', '٥']),
+    Q('علوم', 'النبات بياخد إيه من الهوا؟', ['ثاني أكسيد الكربون', 'الأكسجين', 'النيتروجين', 'الهيليوم']),
+    Q('علوم', 'جهاز قياس الحرارة اسمه؟', ['ترمومتر', 'باروميتر', 'أميتر', 'فولتميتر']),
+    Q('علوم', 'القمر بيلف حوالين الأرض في حوالي؟', ['٢٧ يوم', '٧ أيام', '٣٠ يوم', '٣٦٥ يوم']),
+    Q('علوم', 'إيه أسرع؟', ['الضوء', 'الصوت', 'متساويين', 'مفيش فرق']),
+    Q('علوم', 'الكائن اللي بيبيض وبيعيش في الماء؟', ['السمكة', 'القط', 'الحصان', 'الأسد']),
+
+    /* ===== حساب ===== */
+    Q('حساب', '٧ × ٨ = ؟', ['٥٦', '٥٤', '٦٣', '٤٨']),
+    Q('حساب', '١٢ × ١٢ = ؟', ['١٤٤', '١٢٤', '١٣٢', '١٤٨']),
+    Q('حساب', '١٥٪ من ٢٠٠ = ؟', ['٣٠', '٢٥', '٣٥', '٢٠']),
+    Q('حساب', '٣ + ٤ × ٥ = ؟', ['٢٣', '٣٥', '٢٠', '٢٧']),
+    Q('حساب', 'جذر ١٤٤ = ؟', ['١٢', '١٤', '١٦', '١١']),
+    Q('حساب', '٢ أس ٥ = ؟', ['٣٢', '٢٥', '١٦', '٦٤']),
+    Q('حساب', '١٠٠ − ٣٧ = ؟', ['٦٣', '٧٣', '٦٧', '٥٣']),
+    Q('حساب', 'نص ٨٤ = ؟', ['٤٢', '٤٤', '٤١', '٣٨']),
+    Q('حساب', '١٣ × ٣ = ؟', ['٣٩', '٣٦', '٣٣', '٤٣']),
+    Q('حساب', '٩ × ٩ = ؟', ['٨١', '٧٢', '٨٩', '٩٩']),
+    Q('حساب', '٢٥ + ٢٥ + ٥٠ = ؟', ['١٠٠', '٩٠', '١١٠', '٧٥']),
+    Q('حساب', 'كام ثانية في ٣ دقايق؟', ['١٨٠', '١٢٠', '٣٠٠', '١٥٠']),
+    Q('حساب', '٥٠٪ من ٩٠ = ؟', ['٤٥', '٤٠', '٥٥', '٥٠']),
+    Q('حساب', '١١ × ١١ = ؟', ['١٢١', '١١١', '١٣١', '١٢٢']),
+    Q('حساب', 'لو معاك ٤٨ جنيه وصرفت الربع، فاضل كام؟', ['٣٦', '٣٢', '٤٠', '٢٤']),
+
+    /* ===== رياضة ===== */
+    Q('رياضة', 'كام لاعب في فريق الكورة في الملعب؟', ['١١', '١٠', '١٢', '٩']),
+    Q('رياضة', 'كأس العالم ٢٠٢٢ كان فين؟', ['قطر', 'روسيا', 'البرازيل', 'فرنسا']),
+    Q('رياضة', 'كام حلقة في شعار الأولمبياد؟', ['٥', '٤', '٦', '٣']),
+    Q('رياضة', 'الكرة الطائرة كام لاعب في الفريق؟', ['٦', '٥', '٧', '١١']),
+    Q('رياضة', 'كرة السلة كام لاعب من كل فريق في الملعب؟', ['٥', '٦', '٧', '٤']),
+    Q('رياضة', 'الماراثون كام كيلو؟', ['٤٢', '٢١', '٥٠', '١٠']),
+    Q('رياضة', 'ميسي كسب كأس العالم مع مين؟', ['الأرجنتين', 'البرازيل', 'إسبانيا', 'أوروغواي']),
+    Q('رياضة', 'ماتش الكورة كام شوط؟', ['٢', '٣', '٤', '١']),
+    Q('رياضة', 'الكرة الذهبية بتتقدم لأحسن إيه؟', ['لاعب', 'فريق', 'مدرب', 'حكم']),
+    Q('رياضة', 'الأهلي والزمالك أندية في؟', ['مصر', 'السعودية', 'المغرب', 'تونس']),
+    Q('رياضة', 'كريستيانو رونالدو بلده إيه؟', ['البرتغال', 'البرازيل', 'إسبانيا', 'الأرجنتين']),
+    Q('رياضة', 'الأولمبياد الصيفي كل كام سنة؟', ['٤', '٢', '٣', '٥']),
+    Q('رياضة', 'في التنس الفردي كام لاعب في الملعب؟', ['٢', '٤', '١', '٣']),
+    Q('رياضة', 'كام لاعب في فريق كرة اليد في الملعب؟', ['٧', '٦', '٥', '١١']),
+
+    /* ===== تاريخ ===== */
+    Q('تاريخ', 'الحرب العالمية التانية خلصت سنة؟', ['١٩٤٥', '١٩٣٩', '١٩١٨', '١٩٥٠']),
+    Q('تاريخ', 'أول رئيس لجمهورية مصر؟', ['محمد نجيب', 'جمال عبد الناصر', 'أنور السادات', 'حسني مبارك']),
+    Q('تاريخ', 'صلاح الدين الأيوبي حرر أنهي مدينة؟', ['القدس', 'القاهرة', 'دمشق', 'بغداد']),
+    Q('تاريخ', 'الأهرامات اتبنت في عهد مين؟', ['الفراعنة', 'الرومان', 'العثمانيين', 'الإغريق']),
+    Q('تاريخ', 'نابليون كان قائد أنهي دولة؟', ['فرنسا', 'إنجلترا', 'إيطاليا', 'إسبانيا']),
+    Q('تاريخ', 'الحرب العالمية الأولى بدأت سنة؟', ['١٩١٤', '١٩٣٩', '١٩١٨', '١٩٢٠']),
+    Q('تاريخ', 'السد العالي اتبنى بمشاركة مين؟', ['مصر والاتحاد السوفيتي', 'مصر وأمريكا', 'بريطانيا', 'فرنسا']),
+    Q('تاريخ', 'توت عنخ آمون كان إيه؟', ['ملك فرعوني', 'قائد روماني', 'كاهن إغريقي', 'تاجر']),
+    Q('تاريخ', 'القاهرة اتأسست على يد مين؟', ['جوهر الصقلي', 'صلاح الدين', 'عمرو بن العاص', 'محمد علي']),
+    Q('تاريخ', 'عمرو بن العاص فتح أنهي بلد؟', ['مصر', 'الشام', 'العراق', 'الأندلس']),
+    Q('تاريخ', 'الحرب الباردة كانت بين مين؟', ['أمريكا والاتحاد السوفيتي', 'فرنسا وألمانيا', 'الصين واليابان', 'مصر وإسرائيل']),
+    Q('تاريخ', 'سور الصين العظيم اتبنى ليه؟', ['حماية من الهجمات', 'سياحة', 'سكن', 'تجارة']),
+
+    /* ===== فن ===== */
+    Q('فن', 'أم كلثوم لقبها إيه؟', ['كوكب الشرق', 'العندليب', 'الزعيم', 'الموسيقار']),
+    Q('فن', 'عبد الحليم حافظ لقبه إيه؟', ['العندليب الأسمر', 'الزعيم', 'كوكب الشرق', 'الموسيقار']),
+    Q('فن', 'عادل إمام لقبه إيه؟', ['الزعيم', 'العندليب', 'الأستاذ', 'العمدة']),
+    Q('فن', 'لوحة الموناليزا رسمها مين؟', ['ليوناردو دافنشي', 'بيكاسو', 'فان جوخ', 'مايكل أنجلو']),
+    Q('فن', 'نجيب محفوظ خد نوبل في إيه؟', ['الأدب', 'السلام', 'الفيزياء', 'الكيمياء']),
+    Q('فن', 'فيلم «الرسالة» بيحكي عن إيه؟', ['بداية الإسلام', 'الحرب العالمية', 'الثورة الفرنسية', 'الخلافة العثمانية']),
+    Q('فن', 'مين أمير الشعراء؟', ['أحمد شوقي', 'حافظ إبراهيم', 'طه حسين', 'العقاد']),
+    Q('فن', 'بيتهوفن كان من أنهي بلد؟', ['ألمانيا', 'النمسا', 'إيطاليا', 'فرنسا']),
+    Q('فن', 'حكايات ألف ليلة وليلة بتحكيها مين؟', ['شهرزاد', 'ليلى', 'سندريلا', 'عنترة']),
+    Q('فن', 'مهرجان الجونة السينمائي في أنهي بلد؟', ['مصر', 'الأردن', 'لبنان', 'المغرب']),
+    Q('فن', 'مين كتب رواية «الحرافيش»؟', ['نجيب محفوظ', 'يوسف إدريس', 'توفيق الحكيم', 'إحسان عبد القدوس']),
+
+    /* ===== مصر ===== */
+    Q('مصر', 'الهرم الأكبر فين؟', ['الجيزة', 'سقارة', 'الأقصر', 'أسوان']),
+    Q('مصر', 'كام محافظة في مصر؟', ['٢٧', '٢٥', '٢٩', '٢٢']),
+    Q('مصر', 'السد العالي فين؟', ['أسوان', 'الأقصر', 'قنا', 'المنيا']),
+    Q('مصر', 'أبو الهول موجود فين؟', ['الجيزة', 'الإسكندرية', 'الأقصر', 'بورسعيد']),
+    Q('مصر', 'أطول نهر في مصر؟', ['النيل', 'الترعة الإبراهيمية', 'بحر يوسف', 'ترعة السلام']),
+    Q('مصر', 'عاصمة مصر إيه؟', ['القاهرة', 'الإسكندرية', 'الجيزة', 'طنطا']),
+    Q('مصر', 'كام يوم في فبراير في السنة الكبيسة؟', ['٢٩', '٢٨', '٣٠', '٣١']),
+    Q('مصر', 'مدينة سياحية على البحر الأحمر في مصر؟', ['الغردقة', 'الإسكندرية', 'بورسعيد', 'رأس البر']),
+    Q('مصر', 'أنهي نادي مصري لونه أحمر؟', ['الأهلي', 'الزمالك', 'الإسماعيلي', 'بيراميدز']),
+    Q('مصر', 'الأزهر موجود فين؟', ['القاهرة', 'الإسكندرية', 'أسيوط', 'المنصورة']),
+    Q('مصر', 'قناة السويس بتعدي بين أنهي مدينتين؟', ['بورسعيد والسويس', 'القاهرة والجيزة', 'الإسكندرية ومرسى مطروح', 'أسوان والأقصر']),
+    Q('مصر', 'نهر النيل بيدخل مصر من ناحية إيه؟', ['الجنوب', 'الشمال', 'الشرق', 'الغرب']),
+    Q('مصر', 'أشهر شارع سياحي في القاهرة؟', ['المعز', 'الهرم', 'فيصل', 'عباس العقاد']),
+    Q('مصر', 'مدينة مصرية على البحر المتوسط؟', ['الإسكندرية', 'أسوان', 'الأقصر', 'أسيوط']),
+
+    /* ===== عام ===== */
+    Q('عام', 'كام يوم في السنة الميلادية العادية؟', ['٣٦٥', '٣٦٠', '٣٦٦', '٣٥٤']),
+    Q('عام', 'كام شهر في السنة؟', ['١٢', '١٠', '١١', '١٣']),
+    Q('عام', 'ألوان علم مصر إيه؟', ['أحمر وأبيض وأسود', 'أحمر وأخضر', 'أزرق وأبيض', 'أخضر وأصفر']),
+    Q('عام', 'كام لون في قوس قزح؟', ['٧', '٥', '٦', '٨']),
+    Q('عام', 'كام يوم في الأسبوع؟', ['٧', '٥', '٦', '٨']),
+    Q('عام', 'أول حرف في الأبجدية العربية؟', ['ألف', 'باء', 'ياء', 'واو']),
+    Q('عام', 'المدينة المقدسة اللي فيها الكعبة؟', ['مكة', 'الرياض', 'المدينة', 'جدة']),
+    Q('عام', 'كام ساعة في اليوم؟', ['٢٤', '١٢', '٤٨', '٦٠']),
+    Q('عام', 'أداة بتقيس سرعة العربية؟', ['عداد السرعة', 'الترمومتر', 'الباروميتر', 'الساعة']),
+    Q('عام', 'أنهي شهر فيه ٢٨ يوم غالبًا؟', ['فبراير', 'يناير', 'مارس', 'ديسمبر']),
+    Q('عام', 'الحاجة اللي بتشيل الناس في الهوا؟', ['الطيارة', 'العربية', 'المركب', 'القطر']),
+    Q('عام', 'أكبر عدد من دول؟', ['٩٩٩', '٩٠٩', '٩٩٠', '٩٩']),
+    Q('عام', 'كام إصبع في اليد الواحدة؟', ['٥', '٤', '٦', '٣']),
+    Q('عام', 'لون السماء في يوم صافي؟', ['أزرق', 'أخضر', 'أحمر', 'أصفر']),
+
+    /* ===== فوازير ===== */
+    Q('فوازير', 'حاجة كل ما تاخد منها بتكبر، إيه هي؟', ['الحفرة', 'البالونة', 'الكورة', 'الصندوق']),
+    Q('فوازير', 'حاجة ليها أسنان ومش بتعض؟', ['المشط', 'القطة', 'التمساح', 'الشوكة']),
+    Q('فوازير', 'حاجة ليها إبرة ومش بتخيط؟', ['الساعة', 'الملقط', 'الدبوس', 'المكنة']),
+    Q('فوازير', 'ابن أمك وأبوك ومش أخوك؟', ['أنت', 'عمك', 'خالك', 'ابن عمك']),
+    Q('فوازير', 'كلمة من ٤ حروف وفيها ٥؟', ['خمسة', 'ستة', 'أربعة', 'سبعة']),
+    Q('فوازير', 'حاجة بتسمع بلا ودان وبتتكلم بلا لسان؟', ['التليفون', 'الحيطة', 'الباب', 'الكرسي']),
+    Q('فوازير', 'حاجة كل ما تزيد تنقص؟', ['العمر', 'الفلوس', 'الوزن', 'الطول']),
+    Q('فوازير', 'بتمشي بلا رجلين وتبكي بلا عينين؟', ['السحابة', 'الشمس', 'القمر', 'الجبل']),
+    Q('فوازير', 'حاجة ليها وشين ومش بتشوف؟', ['العملة', 'المراية', 'الكتاب', 'الباب']),
+    Q('فوازير', 'بتنزل من فوق ومش بترجع لفوق؟', ['المطر', 'الطيارة', 'المصعد', 'البالونة']),
+    Q('فوازير', 'حاجة لو كسرتها بتسمع صوتها وبتفضل تنور؟', ['الشمعة', 'الكوباية', 'المراية', 'الزجاج']),
+    Q('فوازير', 'حاجة عنده رقبة ومفيش راس؟', ['القزازة', 'الكرسي', 'الشجرة', 'الباب'])
+  ];
+});
+
+</script>
+<script>
+/* core.js — pure game logic for الكرسي الساخن. No DOM, no network. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.HSCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  var PH = { LOBBY: 'l', TURN: 't', REVEAL: 'r', OVER: 'o' };
+  var MAXP = 10;
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function player(uid, n) { return { uid: uid, n: n, hp: 3, pts: 0, out: false, mic: false }; }
+
+  function create(code, hostUid, hostName) {
+    return {
+      v: 1, ph: PH.LOBBY, code: code, host: hostUid,
+      players: [player(hostUid, hostName)],
+      turn: 0, n: 0, q: null, deck: [], qn: 0,
+      dl: 0, rd: 0, res: null, steal: null, win: null,
+      st: { t: 12, hp: 3, q: 6 }
+    };
+  }
+
+  function me(s, uid) {
+    for (var i = 0; i < s.players.length; i++) if (s.players[i].uid === uid) return s.players[i];
+    return null;
+  }
+
+  function add(s, uid, name) {
+    if (me(s, uid)) return false;
+    if (s.players.length >= MAXP) return false;
+    s.players.push(player(uid, String(name || 'لاعب').slice(0, 14)));
+    s.v++;
+    return true;
+  }
+
+  function remove(s, uid) {
+    for (var i = 0; i < s.players.length; i++) {
+      if (s.players[i].uid === uid) {
+        s.players.splice(i, 1);
+        if (s.turn >= s.players.length) s.turn = 0;
+        s.v++;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function alive(s) { return s.players.filter(function (p) { return p && !p.out; }); }
+
+  function draw(s, QS) {
+    if (!s.deck.length) {
+      s.deck = shuffle(Array.from({ length: QS.length }, function (_, i) { return i; }));
+    }
+    var idx = s.deck.pop();
+    var q = QS[idx];
+    s.qn++;
+    return { i: idx, q: q.q, o: q.o.slice(), a: q.a, c: q.c };
+  }
+
+  function limit(s) { return s.st.q * s.players.length; }
+
+  function beginTurn(s, now, QS) {
+    if (alive(s).length <= 1) { finish(s); return; }
+    if (s.n >= limit(s)) { finish(s); return; }
+    var guard = 0;
+    while (s.players[s.turn] && s.players[s.turn].out && guard++ < 500) {
+      s.turn = (s.turn + 1) % s.players.length;
+    }
+    s.q = draw(s, QS);
+    s.ph = PH.TURN; s.res = null; s.steal = null;
+    s.dl = now + s.st.t * 1000;
+    s.rd = 0; s.n++;
+    s.v++;
+  }
+
+  function start(s, now, QS) {
+    s.players.forEach(function (p) { p.hp = s.st.hp; p.pts = 0; p.out = false; });
+    s.win = null; s.turn = 0; s.n = 0; s.deck = [];
+    s.v++;
+    beginTurn(s, now, QS);
+  }
+
+  function hurt(s, p) { p.hp = Math.max(0, p.hp - 1); if (p.hp === 0) p.out = true; }
+
+  function answer(s, uid, choice, now) {
+    if (s.ph !== PH.TURN) return { ok: false, why: 'phase' };
+    var hot = s.players[s.turn];
+    if (!hot || hot.uid !== uid) return { ok: false, why: 'turn' };
+    if (now > s.dl + 700) return { ok: false, why: 'late' };
+    var right = choice === s.q.a;
+    var remain = Math.max(0, s.dl - now);
+    var pts = 0;
+    if (right) {
+      pts = 100 + Math.round(100 * remain / (s.st.t * 1000));
+      hot.pts += pts;
+    } else {
+      hurt(s, hot);
+    }
+    s.res = { ok: right, pick: choice, pts: pts, by: uid };
+    s.ph = PH.REVEAL; s.steal = null;
+    s.rd = now + (right ? 2800 : 4600);
+    s.v++;
+    return { ok: true, right: right, pts: pts };
+  }
+
+  function timeout(s, now) {
+    if (s.ph !== PH.TURN) return false;
+    var hot = s.players[s.turn];
+    if (hot) hurt(s, hot);
+    s.res = { ok: false, pick: -1, pts: 0, by: hot ? hot.uid : '', to: 1 };
+    s.ph = PH.REVEAL; s.steal = null;
+    s.rd = now + 4600;
+    s.v++;
+    return true;
+  }
+
+  function steal(s, uid, now) {
+    if (s.ph !== PH.REVEAL || !s.res || s.res.ok || s.steal) return false;
+    var p = me(s, uid);
+    if (!p || p.out) return false;
+    var hot = s.players[s.turn];
+    if (hot && hot.uid === uid) return false;
+    if (now > s.rd) return false;
+    p.pts += 60;
+    s.steal = { uid: uid, n: p.n };
+    s.rd = now + 2000;
+    s.v++;
+    return true;
+  }
+
+  function finish(s) {
+    var live = alive(s);
+    var w = null;
+    if (live.length === 1) w = live[0];
+    else {
+      var sorted = s.players.slice().sort(function (a, b) {
+        return (a.out - b.out) || (b.pts - a.pts) || (b.hp - a.hp);
+      });
+      w = sorted[0] || null;
+    }
+    s.win = w ? w.uid : null;
+    s.ph = PH.OVER; s.q = null; s.res = null; s.steal = null;
+    s.v++;
+  }
+
+  function next(s, now, QS) {
+    if (alive(s).length <= 1) { finish(s); return; }
+    var i = s.turn, guard = 0;
+    do { i = (i + 1) % s.players.length; } while (s.players[i].out && guard++ < 500);
+    s.turn = i;
+    beginTurn(s, now, QS);
+  }
+
+  /* Host tick. seenAt: {uid: ms} of last contact, dcOpen(uid)->bool */
+  function tick(s, now, seenAt, dcOpen, QS) {
+    if ((s.ph === PH.TURN || s.ph === PH.REVEAL) && alive(s).length <= 1) {
+      finish(s); return true;
+    }
+    if (s.ph === PH.TURN) {
+      var hot = s.players[s.turn];
+      if (!hot) { timeout(s, now); return true; }
+      var stale = false;
+      if (hot && seenAt) {
+        var last = seenAt[hot.uid] || 0;
+        if (last && now - last > 45000 && !(dcOpen && dcOpen(hot.uid))) stale = true;
+      }
+      if (now >= s.dl || stale) { timeout(s, now); return true; }
+    } else if (s.ph === PH.REVEAL) {
+      if (now >= s.rd) { next(s, now, QS); return true; }
+    }
+    return false;
+  }
+
+  /* compact snapshot for the wire; hides the answer while the turn is running */
+  function wire(s, now) {
+    return {
+      v: s.v, ph: s.ph, code: s.code, host: s.host, st: s.st, n: s.n,
+      players: s.players.map(function (p) {
+        return { uid: p.uid, n: p.n, hp: p.hp, pts: p.pts, out: p.out, mic: p.mic };
+      }),
+      turn: s.turn, win: s.win, res: s.res, steal: s.steal,
+      q: s.q ? { q: s.q.q, o: s.q.o, c: s.q.c, a: s.ph === PH.TURN ? -1 : s.q.a } : null,
+      left: s.ph === PH.TURN ? Math.max(0, s.dl - now)
+        : (s.ph === PH.REVEAL ? Math.max(0, s.rd - now) : 0)
+    };
+  }
+
+  function opt(s, k, val) {
+    if (k === 't') s.st.t = Math.max(6, Math.min(30, val | 0));
+    if (k === 'hp') s.st.hp = Math.max(1, Math.min(5, val | 0));
+    if (k === 'q') s.st.q = Math.max(3, Math.min(12, val | 0));
+    s.v++;
+  }
+
+  return {
+    PH: PH, MAXP: MAXP, shuffle: shuffle,
+    create: create, add: add, remove: remove, me: me, alive: alive,
+    start: start, answer: answer, timeout: timeout, steal: steal,
+    tick: tick, next: next, finish: finish, wire: wire, opt: opt,
+    beginTurn: beginTurn, limit: limit
+  };
+});
+
+</script>
+<script>
+/* net.js — غرفة أونلاين: ntfy كقناة للغرفة والتبادل، وبعدها WebRTC مباشر للسرعة والصوت.
+   لو المباشر فشل، كل حاجة بتكمل عبر نفس القناة. نفس أسلوب لعبة السفن والزومبي. */
+(function (root) {
+  var RELAYS = [
+    { id: 'ntfy.sh', http: 'https://ntfy.sh' },
+    { id: 'envs.net', http: 'https://ntfy.envs.net' },
+    { id: 'adminforge', http: 'https://ntfy.adminforge.de' }
+  ];
+  var SALT = 'hotseat-v1-3f8a72c15d9b';
+  var ICE = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+  ];
+  var CRIT = { join: 1, welcome: 1, busy: 1, roster: 1, offer: 1, answer: 1, go: 1, bye: 1 };
+  var ICE_WAIT = 1600;
+  var STALE = 16000;
+
+  function hash(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return (h >>> 0).toString(36);
+  }
+  function rid(n) {
+    var s = '';
+    for (var i = 0; i < n; i++) s += '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)];
+    return s;
+  }
+  function makeCode() {
+    var s = '';
+    for (var i = 0; i < 5; i++) s += '0123456789'[Math.floor(Math.random() * 10)];
+    return s;
+  }
+
+  function Net() {
+    this.role = 'guest';
+    this.status = 'idle';
+    this.code = '';
+    this.name = 'لاعب';
+    this.me = rid(8);
+    this.roster = [];
+    this.hostUid = '';
+    this.peers = new Map();
+    this.topic = '';
+    this.joined = false;
+    this.disposed = false;
+    this.started = false;
+    this.ver = 0;
+    this.localStream = null;
+    this.micOn = false;
+    this.micError = '';
+    this.audioBlocked = false;
+    this.seen = new Set();
+    this.seenM = new Set();
+    this.queue = [];
+    this.sending = false;
+    this.relayIdx = 0;
+    this.cool = [0, 0, 0];
+    this.sinceAt = [];
+    this.gen = [];
+    this.streams = [];
+    this.timers = [];
+    this.seenAt = new Map();
+    this.lastHost = 0;
+    this.joinStart = 0;
+    this.jn = 0;
+    this.bc = 0;
+    this.polling = false;
+    this.pollIdx = 0;
+    this.dataEver = false;
+    this.beginAt = 0;
+    this.hint = '';
+    this.onMessage = function () {};
+    this.onChange = function () {};
+    this.onGo = function () {};
+    this.onFatal = function () {};
+  }
+
+  Net.makeCode = makeCode;
+
+  Net.prototype = {
+    get connected() { return this.status === 'connected' || this.status === 'relay'; },
+    get fast() { return this.status === 'connected'; },
+    set: function (st) {
+      if (this.status !== st) { this.status = st; this.onChange(); }
+    },
+    guests: function () {
+      var self = this;
+      return this.roster.filter(function (r) { return r.uid !== self.hostUid; });
+    },
+    dcOpen: function (uid) {
+      var p = this.peers.get(uid);
+      return !!(p && p.dc && p.dc.readyState === 'open');
+    },
+    recompute: function () {
+      if (this.disposed || this.status === 'closed' || this.status === 'error' || this.status === 'idle') return;
+      var st;
+      if (this.role === 'host') {
+        var self = this;
+        var others = this.guests();
+        if (this.roster.length < 2) st = 'waiting';
+        else if (others.every(function (g) { return self.dcOpen(g.uid); })) st = 'connected';
+        else st = 'relay';
+      } else if (!this.joined) st = 'connecting';
+      else st = this.dcOpen(this.hostUid) ? 'connected' : 'relay';
+      this.set(st);
+      this.onChange();
+    },
+
+    host: function (name) {
+      this.role = 'host';
+      this.name = String(name || 'المضيف').slice(0, 14);
+      this.code = makeCode();
+      this.hostUid = this.me;
+      this.joined = true;
+      this.roster = [{ uid: this.me, n: this.name }];
+      this.begin();
+      this.set('waiting');
+    },
+
+    join: function (code, name) {
+      var self = this;
+      this.role = 'guest';
+      this.name = String(name || 'لاعب').slice(0, 14);
+      var c = String(code || '').replace(/[^0-9]/g, '').slice(0, 5);
+      if (c.length < 5) throw new Error('code');
+      this.code = c;
+      this.begin();
+      this.set('connecting');
+      this.joinStart = Date.now();
+      this.hint = '';
+      var tryJoin = function () {
+        if (self.disposed || self.joined) return;
+        self.jn++;
+        self.publish({ t: 'join', n: self.name });
+      };
+      tryJoin();
+      [1000, 2500, 5000].forEach(function (d) { window.setTimeout(tryJoin, d); });
+      this.timers.push(window.setInterval(tryJoin, 5000));
+      this.failT = window.setTimeout(function () {
+        if (self.joined) return;
+        self.hint = 'لسه بدوّر على الغرفة… صاحب الغرفة لازم يكون فاتح اللعبة على شاشته. لو الكود غلط ارجع وجرّب تاني.';
+        self.onChange();
+      }, 15000);
+      this.failT2 = window.setTimeout(function () {
+        if (self.joined) return;
+        self.stopTimers();
+        self.micError = 'مفيش غرفة بالكود ده. اتأكد من الكود، وخلي صاحب الغرفة فاتح اللعبة، وجرّب تاني.';
+        self.set('error');
+      }, 60000);
+    },
+
+    stopTimers: function () {
+      for (var i = 0; i < this.timers.length; i++) window.clearInterval(this.timers[i]);
+      this.timers = [];
+      window.clearTimeout(this.failT);
+      window.clearTimeout(this.failT2);
+    },
+    stopJoinTimers: function () {
+      window.clearTimeout(this.failT);
+      window.clearTimeout(this.failT2);
+    },
+
+    begin: function () {
+      var self = this;
+      this.topic = 'hst' + hash(SALT + this.code);
+      this.sinceAt = RELAYS.map(function () { return String(Math.floor(Date.now() / 1000) - 25); });
+      this.lastHost = Date.now();
+      this.beginAt = Date.now();
+      this.dataEver = false;
+      this.openStreams();
+      this.timers.push(window.setInterval(function () { self.beat(); }, 3000));
+      this.timers.push(window.setInterval(function () { self.watch(); }, 2000));
+      this.timers.push(window.setInterval(function () { self.pollTick(); }, 5000));
+      this._rv = function () { if (!document.hidden) self.revive(); };
+      document.addEventListener('visibilitychange', this._rv);
+      window.addEventListener('focus', this._rv);
+      window.addEventListener('online', this._rv);
+      window.addEventListener('pageshow', this._rv);
+      this._pd = function () { if (self.audioBlocked) self.retryAudio(); };
+      window.addEventListener('pointerdown', this._pd);
+    },
+
+    revive: function () {
+      if (this.disposed || !this.topic) return;
+      var now = Date.now();
+      this.lastHost = now;
+      this.seenAt.forEach(function (v, k) { this.seenAt.set(k, now); }, this);
+      this.beginAt = now;
+      this.dataEver = false;
+      this.openStreams();
+      this.pollTick(true);
+      if (this.role === 'host' && this.joined) {
+        this.sendRoster();
+        var self = this;
+        this.guests().forEach(function (g) {
+          if (!self.dcOpen(g.uid)) {
+            self.publish({ t: 'welcome', to: g.uid, n: self.name, r: self.roster.map(function (x) { return [x.uid, x.n]; }) });
+          }
+        });
+      }
+      this.recompute();
+    },
+
+    pollTick: function (force) {
+      var self = this;
+      if (this.disposed || this.polling) return;
+      if (document.hidden && !force) return;
+      var need = (!this.dataEver && Date.now() - this.beginAt > 4000) ||
+        this.status === 'relay' ||
+        (this.status === 'connecting' && Date.now() - this.joinStart > 9000);
+      if (!need && !force) return;
+      this.polling = true;
+      var k = this.pollIdx = (this.pollIdx + 1) % RELAYS.length;
+      var pac = new AbortController();
+      var ptimer = window.setTimeout(function () { try { pac.abort(); } catch (e) {} }, 7000);
+      fetch(RELAYS[k].http + '/' + this.topic + '/json?poll=1&since=' + (this.sinceAt[k] || '30s'), { signal: pac.signal })
+        .then(function (r) { window.clearTimeout(ptimer); return r.ok ? r.text() : null; })
+        .then(function (txt) {
+          if (!txt) return;
+          txt.split('\n').forEach(function (line) {
+            line = line.trim();
+            if (!line) return;
+            try { self.onEvent(JSON.parse(line), k); } catch (e) {}
+          });
+        })
+        .catch(function () { window.clearTimeout(ptimer); })
+        .then(function () { self.polling = false; });
+    },
+
+    beat: function () {
+      if (this.sending && Date.now() - (this.sendAt || 0) > 9000) { this.sending = false; }
+      if (!this.joined) return;
+      this.send({ t: 'ping', n: this.name });
+    },
+
+    watch: function () {
+      if (this.disposed || document.hidden) return;
+      var self = this, now = Date.now();
+      if (this.role === 'host') {
+        var changed = false;
+        this.guests().slice().forEach(function (g) {
+          var last = self.seenAt.get(g.uid) || 0;
+          if (last && now - last > 30000) { self.dropGuest(g.uid); changed = true; }
+        });
+        if (changed) this.onChange();
+      } else if (this.joined && now - this.lastHost > 26000) {
+        this.stopTimers();
+        this.set('closed');
+      }
+      this.peers.forEach(function (p, uid) {
+        if (!(p.dc && p.dc.readyState === 'open') && p.offerer && now - p.offerAt > 11000 && p.tries < 2 &&
+          self.roster.some(function (r) { return r.uid === uid; })) {
+          p.tries++;
+          self.closePeer(uid);
+          self.startOffer(uid, p.tries);
+        }
+      });
+    },
+
+    dropGuest: function (uid) {
+      this.closePeer(uid);
+      this.roster = this.roster.filter(function (r) { return r.uid !== uid; });
+      this.seenAt.delete(uid);
+      this.sendRoster();
+      this.recompute();
+      this.onChange();
+      this.onMessage({ a: 'gone', uid: uid }, uid);
+    },
+
+    sendRoster: function () {
+      this.ver++;
+      this.ctl({
+        t: 'roster', v: this.ver, st: this.started ? 1 : 0,
+        r: this.roster.map(function (x) { return [x.uid, x.n]; })
+      });
+    },
+
+    ctl: function (msg) {
+      msg.from = this.me;
+      var s = JSON.stringify(msg);
+      this.peers.forEach(function (p) {
+        if (p.dc && p.dc.readyState === 'open') { try { p.dc.send(s); } catch (e) {} }
+      });
+      this.publish(msg);
+    },
+
+    postTo: function (i, msg) {
+      var self = this;
+      if (this.disposed) return Promise.resolve(true);
+      var ac = new AbortController();
+      var timer = window.setTimeout(function () { try { ac.abort(); } catch (e) {} }, 4500);
+      return fetch(RELAYS[i].http + '/' + this.topic, {
+        method: 'POST', body: JSON.stringify(msg), headers: { 'Content-Type': 'text/plain' }, signal: ac.signal
+      }).then(function (r) {
+        window.clearTimeout(timer);
+        if (r.ok) return true;
+        if (r.status === 429) {
+          var ra = Number(r.headers.get('Retry-After') || 0) || 8;
+          self.cool[i] = Date.now() + Math.min(30000, ra * 1000);
+        }
+        return false;
+      }).catch(function () { window.clearTimeout(timer); return false; });
+    },
+
+    publish: function (msg) {
+      if (this.disposed) return;
+      if (!msg.from) msg.from = this.me;
+      if (!msg.m) msg.m = rid(8);
+      if (msg.t === 'g' && msg.p && (msg.p.a === 'st' || msg.p.a === 'ping')) {
+        for (var i = 0; i < this.queue.length; i++) {
+          if (this.queue[i].t === 'g' && this.queue[i].p && this.queue[i].p.a === msg.p.a && this.queue[i].to === msg.to) {
+            this.queue[i] = msg; this.flush(); return;
+          }
+        }
+      }
+      this.queue.push(msg);
+      if (this.queue.length > 20) this.queue.splice(0, this.queue.length - 20);
+      this.flush();
+    },
+
+    flush: function () {
+      var self = this;
+      if (this.sending || this.disposed) return;
+      this.sending = true;
+      this.sendAt = Date.now();
+      (function loop() {
+        if (!self.queue.length || self.disposed) { self.sending = false; return; }
+        var msg = self.queue.shift();
+        var crit = CRIT[msg.t];
+        var tries = crit ? (function () {
+          return new Promise(function (resolve) {
+            var done = false;
+            RELAYS.forEach(function (_, i) {
+              self.postTo(i, msg).then(function (ok) {
+                if (ok && !done) { done = true; resolve(true); }
+              });
+            });
+            window.setTimeout(function () { if (!done) resolve(false); }, 5200);
+          });
+        })()
+          : (function () {
+            var chain = Promise.resolve(false), order = [];
+            for (var a = 0; a < RELAYS.length; a++) order.push((self.relayIdx + a) % RELAYS.length);
+            order.forEach(function (k) {
+              chain = chain.then(function (ok) {
+                if (ok) return true;
+                if (self.cool[k] > Date.now()) return false;
+                return self.postTo(k, msg).then(function (done) {
+                  if (done) self.relayIdx = k;
+                  return done;
+                });
+              });
+            });
+            return chain;
+          })();
+        Promise.resolve(tries).then(function (res) {
+          var ok = res === true;
+          if (!ok) {
+            msg.q = (msg.q || 0) + 1;
+            if (crit && msg.q < 6) self.queue.unshift(msg);
+            window.setTimeout(function () { self.sending = false; self.flush(); }, 1200);
+            return;
+          }
+          loop();
+        });
+      })();
+    },
+
+    openStreams: function () {
+      this.closeStreams();
+      for (var i = 0; i < RELAYS.length; i++) this.openStreamAt(i);
+    },
+    closeStreams: function () {
+      for (var i = 0; i < this.streams.length; i++) { try { this.streams[i].abort(); } catch (e) {} }
+      this.streams = [];
+    },
+
+    openStreamAt: function (i) {
+      var self = this;
+      if (this.disposed) return;
+      var g = this.gen[i] = (this.gen[i] || 0) + 1;
+      var ac = new AbortController();
+      this.streams[i] = ac;
+      var fails = 0;
+      (function run() {
+        fetch(RELAYS[i].http + '/' + self.topic + '/json?since=' + (self.sinceAt[i] || '25s'), { signal: ac.signal })
+          .then(function (r) {
+            if (!r.ok || !r.body) throw new Error('stream');
+            fails = 0;
+            var reader = r.body.getReader();
+            var dec = new TextDecoder();
+            var buf = '';
+            (function pump() {
+              return reader.read().then(function (res) {
+                if (res.done) return;
+                self.dataEver = true;
+                buf += dec.decode(res.value, { stream: true });
+                var nl;
+                while ((nl = buf.indexOf('\n')) >= 0) {
+                  var line = buf.slice(0, nl).trim();
+                  buf = buf.slice(nl + 1);
+                  if (line) { try { self.onEvent(JSON.parse(line), i); } catch (e) {} }
+                }
+                return pump();
+              });
+            })().catch(function () {}).then(function () {
+              if (self.disposed || self.status === 'closed' || g !== self.gen[i]) return;
+              fails++;
+              window.setTimeout(function () {
+                if (!self.disposed && g === self.gen[i]) self.openStreamAt(i);
+              }, Math.min(900 * fails, 4000));
+            });
+          })
+          .catch(function () {
+            if (self.disposed || self.status === 'closed' || g !== self.gen[i]) return;
+            fails++;
+            window.setTimeout(function () {
+              if (!self.disposed && g === self.gen[i]) self.openStreamAt(i);
+            }, Math.min(900 * fails, 4000));
+          });
+      })();
+    },
+
+    onEvent: function (ev, i) {
+      if (!ev || ev.event !== 'message' || typeof ev.message !== 'string') return;
+      if (ev.id) {
+        if (this.seen.has(ev.id)) return;
+        this.seen.add(ev.id);
+        if (this.seen.size > 700) this.seen.clear();
+      }
+      if (typeof ev.time === 'number') this.sinceAt[i || 0] = String(ev.time);
+      var msg;
+      try { msg = JSON.parse(ev.message); } catch (e) { return; }
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.from === this.me) return;
+      if (msg.to && msg.to !== this.me) return;
+      if (msg.m) {
+        if (this.seenM.has(msg.m)) return;
+        this.seenM.add(msg.m);
+        if (this.seenM.size > 1800) this.seenM.clear();
+      }
+      this.handle(msg, false);
+    },
+
+    handle: function (msg, viaDc) {
+      var me = this.me, uid = msg.from, now = Date.now(), self = this;
+      if (!uid) return;
+      if (this.role === 'host') {
+        if (this.roster.some(function (x) { return x.uid === uid; })) this.seenAt.set(uid, now);
+      } else if (uid === this.hostUid) {
+        this.lastHost = now;
+      }
+      switch (msg.t) {
+        case 'join': {
+          if (this.role !== 'host') return;
+          var known = this.roster.some(function (x) { return x.uid === uid; });
+          if (known) {
+            this.publish({ t: 'welcome', to: uid, n: this.name, r: this.roster.map(function (x) { return [x.uid, x.n]; }) });
+            this.onMessage({ a: 'joined', uid: uid, n: String(msg.n || 'لاعب').slice(0, 14) }, uid);
+          } else if (this.roster.length >= 10) {
+            this.publish({ t: 'busy', to: uid, why: 'f' });
+          } else {
+            this.roster.push({ uid: uid, n: String(msg.n || 'لاعب').slice(0, 14) });
+            this.seenAt.set(uid, now);
+            this.publish({ t: 'welcome', to: uid, n: this.name, r: this.roster.map(function (x) { return [x.uid, x.n]; }) });
+            this.sendRoster();
+            this.offers();
+            this.recompute();
+            this.onChange();
+            this.onMessage({ a: 'joined', uid: uid, n: String(msg.n || 'لاعب').slice(0, 14) }, uid);
+          }
+          break;
+        }
+        case 'welcome':
+          if (this.role !== 'guest' || this.joined) return;
+          this.joined = true;
+          this.hostUid = uid;
+          this.lastHost = now;
+          this.roster = (msg.r || []).map(function (x) { return { uid: x[0], n: x[1] }; });
+          this.stopJoinTimers();
+          this.recompute();
+          this.onChange();
+          this.offers();
+          break;
+        case 'busy':
+          if (this.role !== 'guest' || this.joined) return;
+          this.stopTimers();
+          this.micError = msg.why === 'f' ? 'الغرفة اتملت (١٠ لاعبين).' : 'مش قادر أدخل الغرفة.';
+          this.set('error');
+          break;
+        case 'roster':
+          if (this.role !== 'guest' || uid !== this.hostUid || !msg.r || msg.v <= this.ver) return;
+          this.ver = msg.v;
+          this.roster = msg.r.map(function (x) { return { uid: x[0], n: x[1] }; });
+          if (!this.roster.some(function (x) { return x.uid === me; })) {
+            this.stopTimers();
+            this.set('closed');
+            return;
+          }
+          this.offers();
+          this.recompute();
+          this.onChange();
+          break;
+        case 'offer': if (this.joined) this.acceptOffer(msg); break;
+        case 'answer': this.applyAnswer(msg); break;
+        case 'ice': {
+          var pp = this.peers.get(uid);
+          if (!pp || !msg.c) return;
+          if (pp.pc.remoteDescription) {
+            pp.pc.addIceCandidate(msg.c).catch(function () {});
+          } else {
+            pp.pend = pp.pend || [];
+            pp.pend.push(msg.c);
+          }
+          break;
+        }
+        case 'go':
+          if (this.role === 'guest' && uid === this.hostUid && !this.started) {
+            this.started = true;
+            this.onGo();
+          }
+          break;
+        case 'ping': break;
+        case 'bye':
+          if (this.role === 'guest') {
+            if (uid === this.hostUid) { this.stopTimers(); this.set('closed'); }
+            else this.closePeer(uid);
+          } else if (this.roster.some(function (x) { return x.uid === uid; })) {
+            this.dropGuest(uid);
+          }
+          break;
+        default:
+          if (this.role === 'guest') {
+            if (uid !== this.hostUid) return;
+            if (!viaDc && this.dcOpen(uid)) return;
+          } else {
+            if (!this.roster.some(function (x) { return x.uid === uid; })) return;
+            if (!viaDc && this.dcOpen(uid)) return;
+          }
+          this.onMessage(msg, uid);
+      }
+    },
+
+    offers: function () {
+      var idx = -1;
+      for (var i = 0; i < this.roster.length; i++) if (this.roster[i].uid === this.me) idx = i;
+      if (idx < 0) return;
+      for (var j = idx + 1; j < this.roster.length; j++) {
+        var uid = this.roster[j].uid;
+        if (!this.peers.has(uid)) this.startOffer(uid, 0);
+      }
+    },
+
+    newPeer: function (uid, offerer) {
+      var self = this;
+      var pc = new RTCPeerConnection({ iceServers: ICE });
+      var p = { uid: uid, pc: pc, dc: null, audio: null, sender: null, offerer: !!offerer, offerAt: Date.now(), tries: 0 };
+      this.peers.set(uid, p);
+      if (offerer) {
+        try {
+          var tr = pc.addTransceiver('audio', { direction: 'sendrecv' });
+          p.sender = tr.sender;
+          var track = this.localStream && this.localStream.getAudioTracks()[0];
+          if (track && this.micOn) tr.sender.replaceTrack(track);
+        } catch (e) {}
+      }
+      pc.onicecandidate = function (ev) {
+        if (ev.candidate && !self.disposed) {
+          self.publish({ t: 'ice', to: uid, c: ev.candidate.toJSON() });
+        }
+      };
+      pc.ontrack = function (ev) {
+        self.playRemote(p, ev.streams[0] || new MediaStream([ev.track]));
+      };
+      pc.onconnectionstatechange = function () {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed') self.recompute();
+      };
+      return p;
+    },
+
+    waitIce: function (pc) {
+      if (pc.iceGatheringState === 'complete') return Promise.resolve();
+      return new Promise(function (res) {
+        var done = function () { pc.removeEventListener('icegatheringstatechange', chk); res(); };
+        var chk = function () { if (pc.iceGatheringState === 'complete') done(); };
+        pc.addEventListener('icegatheringstatechange', chk);
+        window.setTimeout(done, ICE_WAIT);
+      });
+    },
+
+    startOffer: function (uid, tries) {
+      var self = this;
+      if (this.disposed) return;
+      var p = this.newPeer(uid, true);
+      p.tries = tries || 0;
+      var pc = p.pc;
+      var dc = pc.createDataChannel('hs', { ordered: true });
+      this.bindDc(p, dc);
+      pc.createOffer()
+        .then(function (off) { return pc.setLocalDescription(off); })
+        .then(function () { return self.waitIce(pc); })
+        .then(function () {
+          var sdp = pc.localDescription && pc.localDescription.sdp;
+          self.lastErr = 'offer sdp len=' + (sdp ? sdp.length : -1);
+          self.publish({ t: 'offer', to: uid, sdp: sdp });
+        })
+        .catch(function (e) { self.lastErr = 'offerErr:' + (e && e.message); });
+    },
+
+    acceptOffer: function (msg) {
+      var self = this;
+      if (this.disposed || !msg.sdp) return;
+      var old = this.peers.get(msg.from);
+      if (old) {
+        var st = old.pc.connectionState;
+        if (st === 'connected' || (st === 'connecting' && Date.now() - old.offerAt < 9000)) return;
+        this.closePeer(msg.from);
+      }
+      var p = this.newPeer(msg.from, false);
+      var pc = p.pc;
+      pc.ondatachannel = function (ev) { self.bindDc(p, ev.channel); };
+      pc.setRemoteDescription({ type: 'offer', sdp: msg.sdp })
+        .then(function () { self.flushIce(p); })
+        .then(function () {
+          var tr = pc.getTransceivers()[0];
+          if (tr) {
+            try { tr.direction = 'sendrecv'; } catch (e) {}
+            p.sender = tr.sender;
+            var track = self.localStream && self.localStream.getAudioTracks()[0];
+            if (track && self.micOn) tr.sender.replaceTrack(track);
+          }
+          return pc.createAnswer();
+        })
+        .then(function (ans) { return pc.setLocalDescription(ans); })
+        .then(function () { return self.waitIce(pc); })
+        .then(function () {
+          var sdp2 = pc.localDescription && pc.localDescription.sdp;
+          self.lastErr = 'answer sdp len=' + (sdp2 ? sdp2.length : -1);
+          self.publish({ t: 'answer', to: msg.from, sdp: sdp2 });
+        })
+        .catch(function (e) { self.lastErr = 'acceptErr:' + (e && e.message); });
+    },
+
+    flushIce: function (p) {
+      var list = p.pend || [];
+      p.pend = [];
+      list.forEach(function (c) { p.pc.addIceCandidate(c).catch(function () {}); });
+    },
+
+    applyAnswer: function (msg) {
+      var p = this.peers.get(msg.from);
+      if (!p || !msg.sdp) return;
+      if (p.pc.signalingState !== 'have-local-offer') return;
+      var self2 = this;
+      p.pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp })
+        .then(function () { self2.flushIce(p); })
+        .catch(function (e) { self2.lastErr = 'ansErr:' + (e && e.message); });
+    },
+
+    bindDc: function (p, dc) {
+      var self = this;
+      p.dc = dc;
+      dc.onopen = function () {
+        self.recompute();
+        try { dc.send(JSON.stringify({ t: 'ping', from: self.me, n: self.name })); } catch (e) {}
+      };
+      dc.onmessage = function (ev) {
+        var msg;
+        try { msg = JSON.parse(String(ev.data)); } catch (e) { return; }
+        if (!msg || typeof msg !== 'object') return;
+        msg.from = msg.from || p.uid;
+        self.handle(msg, true);
+      };
+      dc.onclose = function () { self.recompute(); };
+    },
+
+    closePeer: function (uid) {
+      var p = this.peers.get(uid);
+      if (!p) return;
+      try { if (p.dc) { p.dc.onclose = null; p.dc.close(); } } catch (e) {}
+      try { p.pc.close(); } catch (e) {}
+      if (p.audio) { p.audio.srcObject = null; p.audio.remove(); }
+      this.peers.delete(uid);
+    },
+
+    send: function (msg) {
+      if (this.disposed || !this.joined) return;
+      msg.from = this.me;
+      if (this.role === 'guest') {
+        if (this.dcOpen(this.hostUid)) {
+          try { this.peers.get(this.hostUid).dc.send(JSON.stringify(msg)); return; } catch (e) {}
+        }
+        msg.to = this.hostUid;
+        if (msg.t === 'ping' && (++this.bc % 5)) return;
+        this.publish(msg);
+        return;
+      }
+      var s = JSON.stringify(msg), missed = false, self = this;
+      this.guests().forEach(function (g) {
+        var p = self.peers.get(g.uid);
+        if (p && p.dc && p.dc.readyState === 'open') {
+          try { p.dc.send(s); return; } catch (e) {}
+        }
+        missed = true;
+      });
+      if (missed) {
+        delete msg.to;
+        if (!(msg.t === 'ping' && (++this.bc % 5))) this.publish(msg);
+      }
+    },
+
+    sendGame: function (payload) { this.send({ t: 'g', p: payload }); },
+    broadcastGame: function (payload) { this.send({ t: 'g', p: payload }); },
+
+    startGame: function () {
+      if (this.role !== 'host' || this.started) return;
+      this.started = true;
+      this.sendRoster();
+      this.ctl({ t: 'go' });
+      this.onGo();
+    },
+
+    enableMic: function () {
+      var self = this;
+      if (this.micOn) return Promise.resolve();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        this.micError = 'المتصفح ده مش بيدعم المايك. اللعب شغال عادي بدون صوت.';
+        this.onChange();
+        return Promise.resolve();
+      }
+      var reuse = this.localStream && this.localStream.getAudioTracks()[0] &&
+        this.localStream.getAudioTracks()[0].readyState === 'live';
+      var ask = reuse ? Promise.resolve(this.localStream) :
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      return ask.then(function (stream) {
+        self.localStream = stream;
+        self.micOn = true;
+        self.micError = '';
+        var track = stream.getAudioTracks()[0];
+        if (track) track.enabled = true;
+        self.peers.forEach(function (p) { if (p.sender && track) { try { p.sender.replaceTrack(track); } catch (e) {} } });
+        self.onChange();
+        self.retryAudio();
+      }).catch(function (err) {
+        var denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+        var hosted = /^https:$/.test(location.protocol) && window.self === window.top;
+        self.micError = denied
+          ? (hosted ? 'المايك ممنوع. دوس على علامة القفل جنب الرابط، اسمح بالمايك، وحمّل الصفحة تاني. اللعب شغال بدون صوت.'
+            : 'المايك مش مسموح في الصفحة دي. افتح اللعبة من رابط https (GitHub Pages) عشان الصوت يشتغل. اللعب شغال بدون صوت.')
+          : (err && err.name === 'NotFoundError' ? 'مفيش مايك في الجهاز ده. اللعب شغال بدون صوت.'
+            : 'مش قادر أشغل المايك (يمكن مستخدم في تطبيق تاني). اللعب شغال بدون صوت.');
+        self.micOn = false;
+        self.onChange();
+      });
+    },
+
+    disableMic: function () {
+      this.micOn = false;
+      if (this.localStream) {
+        this.localStream.getAudioTracks().forEach(function (t) { t.enabled = false; });
+      }
+      this.peers.forEach(function (p) { if (p.sender) { try { p.sender.replaceTrack(null); } catch (e) {} } });
+      this.onChange();
+    },
+
+    playRemote: function (p, stream) {
+      if (!p.audio) {
+        p.audio = document.createElement('audio');
+        p.audio.autoplay = true;
+        p.audio.setAttribute('playsinline', 'true');
+        p.audio.style.display = 'none';
+        document.body.appendChild(p.audio);
+      }
+      p.audio.srcObject = stream;
+      var self = this;
+      var play = p.audio.play();
+      if (play && play.catch) {
+        play.catch(function () { self.audioBlocked = true; self.onChange(); });
+      }
+    },
+
+    retryAudio: function () {
+      var self = this;
+      this.audioBlocked = false;
+      this.peers.forEach(function (p) {
+        if (p.audio) {
+          var r = p.audio.play();
+          if (r && r.catch) r.catch(function () { self.audioBlocked = true; self.onChange(); });
+        }
+      });
+    },
+
+    leave: function () {
+      if (this.disposed) return;
+      try { this.publish({ t: 'bye' }); } catch (e) {}
+      this.dispose();
+    },
+
+    dispose: function () {
+      this.disposed = true;
+      this.stopTimers();
+      this.closeStreams();
+      this.peers.forEach(function (p, uid) { this.closePeer(uid); }, this);
+      if (this.localStream) this.localStream.getTracks().forEach(function (t) { t.stop(); });
+      document.removeEventListener('visibilitychange', this._rv);
+      window.removeEventListener('focus', this._rv);
+      window.removeEventListener('online', this._rv);
+      window.removeEventListener('pageshow', this._rv);
+      window.removeEventListener('pointerdown', this._pd);
+      this.set('closed');
+    }
+  };
+
+  root.HSNet = Net;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* app.js — واجهة الكرسي الساخن */
+(function () {
+  var C = window.HSCore, QS = window.HSQLIST, Net = window.HSNet;
+  var app = document.getElementById('app');
+  var T = 12000; // ثواني الدور الافتراضية للممارسة الفردية
+
+  var S = {
+    view: 'home',
+    name: '', code: '', role: '', uid: '',
+    net: null, state: null, st: null,
+    dl: 0, rd: 0, lastAt: 0,
+    solo: null,
+    sound: true, theme: 'blue',
+    overlay: null, toast: '', toastAt: 0,
+    beeped: -1, lastPhase: ''
+  };
+
+  /* ---------- تخزين محلي ---------- */
+  function ls(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(k);
+      localStorage.setItem(k, v);
+    } catch (e) { return null; }
+  }
+  S.name = (ls('hs_name') || '').slice(0, 14);
+  S.sound = ls('hs_sound') !== '0';
+  S.theme = ls('hs_theme') || 'blue';
+
+  /* ---------- صوت ---------- */
+  var AC = null;
+  function beep(freq, dur, type, vol) {
+    if (!S.sound) return;
+    try {
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      var o = AC.createOscillator(), g = AC.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.value = vol || 0.07;
+      o.connect(g); g.connect(AC.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+      o.stop(AC.currentTime + dur);
+    } catch (e) {}
+  }
+  function sfx(kind) {
+    if (kind === 'right') { beep(660, 0.12); setTimeout(function () { beep(990, 0.16); }, 110); }
+    else if (kind === 'wrong') beep(150, 0.3, 'square', 0.06);
+    else if (kind === 'tick') beep(880, 0.05, 'square', 0.035);
+    else if (kind === 'go') { beep(520, 0.1); setTimeout(function () { beep(780, 0.14); }, 100); }
+    else if (kind === 'steal') beep(1200, 0.08, 'triangle', 0.05);
+  }
+  function vib(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+  function toast(msg) {
+    S.toast = msg;
+    S.toastAt = Date.now();
+    render();
+    setTimeout(function () {
+      if (Date.now() - S.toastAt >= 2400) { S.toast = ''; render(); }
+    }, 2500);
+  }
+
+  /* ---------- أدوات ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function hearts(hp, max) {
+    var out = '', i;
+    for (i = 0; i < hp; i++) out += '❤️';
+    for (i = hp; i < max; i++) out += '🖤';
+    return out;
+  }
+  function me(st) {
+    if (!st) return null;
+    for (var i = 0; i < st.players.length; i++) if (st.players[i].uid === S.uid) return st.players[i];
+    return null;
+  }
+  function hotP(st) { return st && st.players[st.turn] ? st.players[st.turn] : null; }
+  function shareLink() {
+    var base = location.origin + location.pathname;
+    return base + '?room=' + S.code;
+  }
+
+  /* ---------- الشبكة ---------- */
+  function newNet() {
+    var net = new Net();
+    net.onChange = function () {
+      if (net.status === 'closed' && S.view === 'room') {
+        render();
+      } else render();
+    };
+    net.onMessage = onNetMessage;
+    net.onGo = function () { render(); };
+    return net;
+  }
+
+  function onNetMessage(msg, uid) {
+    var p = msg && msg.p ? msg.p : msg;
+    if (!p || !p.a) return;
+    var now = Date.now();
+
+    if (p.a === 'st') { applyState(p.s); return; }
+
+    if (p.a === 'hello') {
+      if (S.role === 'host' && S.state) syncHost();
+      return;
+    }
+
+    if (p.a === 'joined') {
+      if (S.role === 'host' && S.state) {
+        if (!C.me(S.state, p.uid)) C.add(S.state, p.uid, p.n || 'لاعب');
+        syncHost();
+      }
+      return;
+    }
+
+    if (p.a === 'gone') {
+      if (S.role === 'host' && S.state) {
+        C.remove(S.state, p.uid);
+        if (S.state.ph === 't' || S.state.ph === 'r') {
+          if (C.alive(S.state).length <= 1) C.finish(S.state);
+        }
+        syncHost();
+      }
+      return;
+    }
+
+    if (S.role !== 'host' || !S.state) return;
+
+    if (p.a === 'ans') {
+      var r = C.answer(S.state, uid, p.c, now);
+      if (r.ok) { sfx(r.right ? 'right' : 'wrong'); syncHost(); }
+      return;
+    }
+    if (p.a === 'steal') {
+      if (C.steal(S.state, uid, now)) { sfx('steal'); syncHost(); }
+      return;
+    }
+    if (p.a === 'mic') {
+      var pl = C.me(S.state, uid);
+      if (pl) { pl.mic = !!p.on; syncHost(); }
+      return;
+    }
+    if (p.a === 'again') {
+      if (S.state.ph === 'o' && S.state.players.length >= 2) {
+        C.start(S.state, now, QS);
+        S.net.started = true;
+        S.net.ctl({ t: 'go' });
+        sfx('go');
+        syncHost();
+      }
+      return;
+    }
+  }
+
+  function applyState(st) {
+    if (!st) return;
+    if (S.st && st.v < S.st.v) return;
+    S.st = st;
+    S.lastAt = Date.now();
+    S.helloAt = 0;
+    if (st.ph === 't') S.dl = Date.now() + (st.left || 0);
+    if (st.ph === 'r') S.rd = Date.now() + (st.left || 0);
+    if (st.ph !== S.lastPhase) {
+      S.lastPhase = st.ph;
+      S.beeped = -1;
+      if (st.ph === 't') { sfx('go'); if (hotP(st) && hotP(st).uid === S.uid) vib(70); }
+      if (st.ph === 'r' && st.res) sfx(st.res.ok ? 'right' : 'wrong');
+    }
+    render();
+  }
+
+  function syncHost() {
+    if (!S.state) return;
+    var snap = C.wire(S.state, Date.now());
+    applyState(snap);
+    if (S.net && S.net.joined) S.net.sendGame({ a: 'st', s: snap });
+  }
+
+  function setMicFlag() {
+    if (!S.net || !S.net.joined) return;
+    if (S.role === 'host') {
+      var pl = C.me(S.state, S.uid);
+      if (pl) pl.mic = S.net.micOn;
+      syncHost();
+    } else {
+      S.net.sendGame({ a: 'mic', on: S.net.micOn });
+    }
+  }
+
+  function toggleMic() {
+    if (!S.net) return;
+    if (S.net.micOn) { S.net.disableMic(); setMicFlag(); }
+    else {
+      S.net.enableMic().then(function () { setMicFlag(); if (S.net.micError) toast(S.net.micError); });
+    }
+  }
+
+  /* ---------- إنشاء / انضمام ---------- */
+  function doHost() {
+    if (!S.name) { toast('اكتب اسمك الأول'); return; }
+    ls('hs_name', S.name);
+    S.role = 'host';
+    S.view = 'room';
+    S.net = newNet();
+    S.net.host(S.name);
+    S.uid = S.net.me;
+    S.state = C.create(S.net.code, S.uid, S.name);
+    S.code = S.net.code;
+    S.st = null;
+    S.lastPhase = '';
+    syncHost();
+    if (history.replaceState) history.replaceState(null, '', '?room=' + S.code);
+  }
+
+  function doJoin(code) {
+    if (!S.name) { toast('اكتب اسمك الأول'); return; }
+    code = String(code || '').replace(/[^0-9]/g, '');
+    if (code.length !== 5) { toast('الكود ٥ أرقام'); return; }
+    ls('hs_name', S.name);
+    S.role = 'guest';
+    S.view = 'room';
+    S.code = code;
+    S.net = newNet();
+    S.st = null;
+    S.state = null;
+    S.lastPhase = '';
+    try { S.net.join(code, S.name); } catch (e) { toast('الكود ٥ أرقام'); return; }
+    S.uid = S.net.me;
+    render();
+  }
+
+  function leaveRoom(silent) {
+    if (S.net) { S.net.leave(); S.net = null; }
+    S.state = null; S.st = null; S.role = ''; S.uid = ''; S.lastPhase = '';
+    S.view = 'home';
+    if (history.replaceState) history.replaceState(null, '', location.pathname);
+    if (!silent) render();
+  }
+
+  /* ---------- الممارسة الفردية ---------- */
+  function soloStart() {
+    S.view = 'solo';
+    S.solo = { n: 0, pts: 0, hp: 3, streak: 0, ph: 't', q: null, deck: [], dl: 0, rd: 0, res: null };
+    soloNext();
+  }
+  function soloNext() {
+    var s = S.solo;
+    if (!s) return;
+    if (s.hp <= 0) { s.ph = 'o'; render(); return; }
+    if (!s.deck.length) s.deck = C.shuffle(QS.map(function (_, i) { return i; }));
+    var q = QS[s.deck.pop()];
+    s.q = { q: q.q, o: q.o.slice(), a: q.a, c: q.c };
+    s.ph = 't'; s.res = null; s.dl = Date.now() + T; s.n++;
+    render();
+  }
+  function soloAnswer(i) {
+    var s = S.solo;
+    if (!s || s.ph !== 't') return;
+    var right = i === s.q.a;
+    var remain = Math.max(0, s.dl - Date.now());
+    var pts = right ? 100 + Math.round(100 * remain / T) : 0;
+    if (right) { s.pts += pts; s.streak++; } else { s.hp--; s.streak = 0; }
+    s.res = { pick: i, ok: right, pts: pts };
+    s.ph = 'r'; s.rd = Date.now() + (right ? 1100 : 1800);
+    sfx(right ? 'right' : 'wrong');
+    if (!right) vib(120);
+    render();
+  }
+
+  /* ---------- الحلقة الزمنية ---------- */
+  setInterval(function () {
+    var now = Date.now();
+
+    if (S.role === 'host' && S.state && S.net) {
+      var seen = {};
+      S.net.seenAt.forEach(function (v, k) { seen[k] = v; });
+      var net = S.net;
+      var changed = C.tick(S.state, now, seen, function (uid) { return net.dcOpen(uid); }, QS);
+      if (changed) syncHost();
+      else if (now - (S._lastPush || 0) > 4000 && S.net.joined) {
+        S._lastPush = now;
+        S.net.sendGame({ a: 'st', s: C.wire(S.state, now) });
+      }
+    }
+
+    if (S.role === 'guest' && S.net && S.net.joined && !S.st && now - (S.helloAt || 0) > 1500) {
+      S.helloAt = now;
+      S.net.sendGame({ a: 'hello' });
+    }
+
+    if (S.view === 'solo' && S.solo) {
+      var s = S.solo;
+      if (s.ph === 't' && now >= s.dl) {
+        s.hp--; s.streak = 0;
+        s.res = { pick: -1, ok: false, pts: 0 };
+        s.ph = 'r'; s.rd = now + 1800;
+        sfx('wrong'); vib(120);
+        render();
+      } else if (s.ph === 'r' && now >= s.rd) {
+        soloNext();
+      }
+    }
+
+    paint(now);
+  }, 200);
+
+  /* ---------- رسم المؤقت ---------- */
+  function paint(now) {
+    var st = S.st;
+    if (S.view === 'room' && st && st.ph === 't' && S.dl) {
+      var left = Math.max(0, S.dl - now);
+      var total = (st.st && st.st.t ? st.st.t : 12) * 1000;
+      var pct = Math.max(0, Math.min(100, (left / total) * 100));
+      var num = Math.ceil(left / 1000);
+      var tn = document.getElementById('tnum');
+      var tf = document.getElementById('tfill');
+      if (tn) { tn.textContent = num; tn.className = 'hs-tnum' + (left < 3500 ? ' low' : ''); }
+      if (tf) { tf.style.width = pct + '%'; tf.className = 'hs-tfill' + (left < 3500 ? ' low' : ''); }
+      if (left < 3500 && num !== S.beeped && num > 0) { S.beeped = num; sfx('tick'); }
+    }
+    if (S.view === 'room' && st && st.ph === 'r' && S.rd) {
+      var l2 = Math.max(0, S.rd - now);
+      var el = document.getElementById('snum');
+      if (el) el.textContent = Math.ceil(l2 / 1000);
+    }
+    if (S.view === 'solo' && S.solo && S.solo.ph === 't') {
+      var l3 = Math.max(0, S.solo.dl - now);
+      var tn3 = document.getElementById('tnum');
+      var tf3 = document.getElementById('tfill');
+      if (tn3) { tn3.textContent = Math.ceil(l3 / 1000); tn3.className = 'hs-tnum' + (l3 < 3500 ? ' low' : ''); }
+      if (tf3) { tf3.style.width = Math.max(0, Math.min(100, (l3 / T) * 100)) + '%'; tf3.className = 'hs-tfill' + (l3 < 3500 ? ' low' : ''); }
+      var n3 = Math.ceil(l3 / 1000);
+      if (l3 < 3500 && n3 !== S.beeped && n3 > 0) { S.beeped = n3; sfx('tick'); }
+    }
+  }
+
+  /* ---------- الواجهات ---------- */
+  function connBadge() {
+    var net = S.net;
+    if (!net) return '';
+    var map = {
+      idle: ['', ''],
+      waiting: ['warn', 'مستني لاعبين'],
+      connecting: ['warn', 'بيدوّر على الغرفة'],
+      connected: ['ok', 'مباشر'],
+      relay: ['warn', 'سيرفر'],
+      closed: ['bad', 'الاتصال فصل'],
+      error: ['bad', 'مشكلة']
+    };
+    var m = map[net.status] || ['', ''];
+    if (!m[1]) return '';
+    return '<span class="hs-badge ' + m[0] + '"><i class="hs-dot"></i>' + m[1] + '</span>';
+  }
+
+  function hdr(withExit) {
+    var micOn = S.net && S.net.micOn;
+    return '<div class="hs-top">' +
+      '<div class="hs-top-l">' +
+      (withExit ? '<button class="hs-ico" data-act="exit" aria-label="خروج">✕</button>' : '') +
+      '<button class="hs-ico' + (micOn ? ' on' : '') + '" data-act="mic" aria-label="المايك">' + (micOn ? '🎤' : '🔇') + '</button>' +
+      '</div>' +
+      connBadge() +
+      '<div class="hs-top-l">' +
+      '<button class="hs-ico" data-act="gear" aria-label="إعدادات">⚙️</button>' +
+      '</div></div>';
+  }
+
+  function viewHome() {
+    var pre = '';
+    if (S.net && (S.net.status === 'connecting')) {
+      pre = '<div class="hs-card"><div class="hs-ok">بندوّر على الغرفة…</div>' +
+        '<div class="hs-hint">' + esc(S.net.hint || 'خلّي صاحب الغرفة فاتح اللعبة على شاشته.') + '</div>' +
+        '<button class="hs-btn hs-btn-ghost" data-act="exit">إلغاء</button></div>';
+      return '<div class="hs-app">' + hdr(false) + '<div class="hs-hero">🪑🔥</div>' +
+        '<div class="hs-title">الكرسي الساخن</div>' + pre + '</div>';
+    }
+    return '<div class="hs-app">' + hdr(false) +
+      '<div class="hs-hero"><span class="hs-flame">🔥</span></div>' +
+      '<div class="hs-title">الكرسي الساخن</div>' +
+      '<div class="hs-sub">سؤال سريع ووقت قصير… اللي يتأخر يخسر قلبه، واللي يخلص قلوبه يقعد بره.</div>' +
+      '<div class="hs-field"><label class="hs-label">اسمك</label>' +
+      '<input class="hs-input" id="nameIn" maxlength="14" placeholder="اكتب اسمك" value="' + esc(S.name) + '"></div>' +
+      '<button class="hs-btn hs-btn-main" data-act="host">اعمل غرفة</button>' +
+      '<div class="hs-field" style="margin-top:14px"><label class="hs-label">أو ادخل بكود الغرفة</label>' +
+      '<input class="hs-input code" id="codeIn" inputmode="numeric" maxlength="5" placeholder="00000" value="' + esc(S.code) + '"></div>' +
+      '<button class="hs-btn hs-btn-line" data-act="join">انضم للغرفة</button>' +
+      '<button class="hs-btn hs-btn-ghost" data-act="solo">جرّب لوحدك الأول</button>' +
+      '<div class="hs-credit">صنع: <b>YasserElHadary</b></div>' +
+      '</div>';
+  }
+
+  function playersList(st, opts) {
+    opts = opts || {};
+    var html = '<div class="hs-list">';
+    for (var i = 0; i < st.players.length; i++) {
+      var p = st.players[i];
+      var cls = 'hs-p' + (i === st.turn && st.ph !== 'l' && st.ph !== 'o' ? ' hot' : '') + (p.out ? ' out' : '');
+      html += '<div class="' + cls + '">' +
+        '<span class="hs-hp">' + hearts(p.hp, st.st.hp) + '</span>' +
+        '<span class="hs-p-n">' + esc(p.n) + (p.uid === st.host ? ' 👑' : '') + '</span>' +
+        (p.mic ? '<span class="hs-mic">🎤</span>' : '<span class="hs-mic" style="opacity:.35">🔇</span>') +
+        '<span class="hs-p-pts">' + p.pts + '</span>' +
+        '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function lobbyView(st) {
+    var isHost = S.role === 'host';
+    var n = st.players.length;
+    var html = '<div class="hs-title" style="font-size:22px;margin-top:8px">غرفة الأصحاب</div>' +
+      '<div class="hs-code">' + esc(st.code) + '</div>' +
+      '<div class="hs-hint">ابعت الكود ده لأصحابك يدخلوا بيه، أو ابعتلهم اللينك.</div>' +
+      '<div class="hs-row2">' +
+      '<button class="hs-btn hs-btn-line hs-btn-sm" data-act="share">شارك اللينك</button>' +
+      '<button class="hs-btn hs-btn-line hs-btn-sm" data-act="copy">انسخ اللينك</button>' +
+      '</div>' +
+      playersList(st) +
+      '<div class="hs-hint">' + (n < 2 ? 'محتاج لاعب تاني على الأقل عشان تبدأ.' : 'اللاعبين: ' + n) + '</div>';
+
+    if (isHost) {
+      html += '<div class="hs-set"><div class="hs-set-t">وقت الإجابة</div><div class="hs-chips">' +
+        [8, 12, 18].map(function (v) {
+          return '<button class="hs-chip' + (st.st.t === v ? ' on' : '') + '" data-act="set-t" data-v="' + v + '">' + v + ' ثانية</button>';
+        }).join('') + '</div>' +
+        '<div class="hs-set-t" style="margin-top:10px">القلوب</div><div class="hs-chips">' +
+        [2, 3, 5].map(function (v) {
+          return '<button class="hs-chip' + (st.st.hp === v ? ' on' : '') + '" data-act="set-hp" data-v="' + v + '">' + v + '</button>';
+        }).join('') + '</div>' +
+        '<div class="hs-set-t" style="margin-top:10px">أسئلة لكل لاعب</div><div class="hs-chips">' +
+        [4, 6, 8].map(function (v) {
+          return '<button class="hs-chip' + (st.st.q === v ? ' on' : '') + '" data-act="set-q" data-v="' + v + '">' + v + '</button>';
+        }).join('') + '</div></div>' +
+        '<button class="hs-btn hs-btn-main" data-act="start"' + (n < 2 ? ' disabled' : '') + '>ابدأ اللعبة</button>';
+    } else {
+      html += '<div class="hs-card"><div class="hs-wait" style="font-size:15px">مستنيين صاحب الغرفة يبدأ…</div>' +
+        '<div class="hs-hint">لو حسيت إن مفيش حاجة بتحصل، اضغط خروج وادخل تاني بالكود.</div></div>';
+    }
+    html += '<div class="hs-card"><div class="hs-set-t">كيف تلعب</div>' +
+      '<div class="hs-rule">١. كل دور واحد بيقعد على <b>الكرسي الساخن</b> ويجيب سؤال قبل ما الوقت يخلص.</div>' +
+      '<div class="hs-rule">٢. صح = نقاط (وأسرع = نقاط أكتر). غلط أو اتأخرت = بتخسر قلب.</div>' +
+      '<div class="hs-rule">٣. اللي يخلص قلوبه يقعد بره، وآخر واحد بيفضل هو الفايز.</div>' +
+      '<div class="hs-rule">٤. لو اللي على الكرسي غلط، أي حد تاني يقدر <b>يخطف</b> النقطة.</div></div>' +
+      '<div class="hs-credit">صنع: <b>YasserElHadary</b></div>';
+    return html;
+  }
+
+  function turnView(st) {
+    var hot = hotP(st), m = me(st);
+    var isHot = !!(m && hot && m.uid === hot.uid);
+    var opts = st.q ? st.q.o : [];
+    var html = '<div class="hs-banner ' + (isHot ? 'hs-b-turn hs-pulse' : 'hs-b-wait') + '">' +
+      (isHot ? 'دورك! 🔥 جاوب بسرعة' : 'على الكرسي: ' + esc(hot ? hot.n : '—') + ' 🪑') + '</div>';
+    if (st.q) {
+      html += '<div class="hs-card"><span class="hs-cat">' + esc(st.q.c) + '</span>' +
+        '<p class="hs-q">' + esc(st.q.q) + '</p></div>';
+      html += '<div class="hs-timer"><div class="hs-tbar"><div class="hs-tfill" id="tfill"></div></div>' +
+        '<div class="hs-tnum" id="tnum">' + Math.ceil((st.st.t || 12)) + '</div></div>';
+      html += '<div class="hs-opts">';
+      for (var i = 0; i < opts.length; i++) {
+        html += '<button class="hs-opt" data-act="ans" data-i="' + i + '"' + (isHot ? '' : ' disabled') + '>' +
+          '<span class="k">' + ['أ', 'ب', 'ج', 'د'][i] + '</span>' + esc(opts[i]) + '</button>';
+      }
+      html += '</div>';
+    }
+    if (!isHot) {
+      html += '<div class="hs-hint">استنى دورك… السؤال ده لـ ' + esc(hot ? hot.n : '') + '</div>';
+    }
+    html += playersList(st);
+    return html;
+  }
+
+  function revealView(st) {
+    var hot = hotP(st), m = me(st), res = st.res || {};
+    var isHot = !!(m && hot && m.uid === hot.uid);
+    var canSteal = !res.ok && !st.steal && !isHot && m && !m.out && C.alive(st).length > 1;
+    var html = '';
+
+    if (st.steal) {
+      html += '<div class="hs-banner hs-b-steal">⚡ ' + esc(st.steal.n) + ' خطف النقطة!</div>';
+    } else if (res.ok) {
+      html += '<div class="hs-banner hs-b-right">✅ صح! +' + (res.pts || 0) + '</div>';
+    } else if (res.to) {
+      html += '<div class="hs-banner hs-b-wrong">⏰ الوقت خلص — ' + esc(hot ? hot.n : '') + ' خسر قلب</div>';
+    } else {
+      html += '<div class="hs-banner hs-b-wrong">❌ غلط — ' + esc(hot ? hot.n : '') + ' خسر قلب</div>';
+    }
+
+    if (st.q) {
+      html += '<div class="hs-card"><span class="hs-cat">' + esc(st.q.c) + '</span>' +
+        '<p class="hs-q">' + esc(st.q.q) + '</p></div>';
+      html += '<div class="hs-opts">';
+      for (var i = 0; i < st.q.o.length; i++) {
+        var cls = 'hs-opt';
+        if (i === st.q.a) cls += ' is-right';
+        else if (res.pick === i) cls += ' is-wrong';
+        else cls += ' is-dim';
+        html += '<div class="' + cls + '"><span class="k">' + ['أ', 'ب', 'ج', 'د'][i] + '</span>' + esc(st.q.o[i]) + '</div>';
+      }
+      html += '</div>';
+    }
+
+    if (canSteal) {
+      html += '<button class="hs-stealbtn" data-act="steal">⚡ أنا أعرف — اخطف النقطة (<span id="snum">4</span>)</button>';
+    } else if (!res.ok && !st.steal && isHot) {
+      html += '<div class="hs-hint">استنى… لو حد تاني يعرف الإجابة ممكن يخطفها.</div>';
+    }
+    html += playersList(st);
+    return html;
+  }
+
+  function overView(st) {
+    var win = null;
+    for (var i = 0; i < st.players.length; i++) if (st.players[i].uid === st.win) win = st.players[i];
+    var rank = st.players.slice().sort(function (a, b) { return (a.out - b.out) || (b.pts - a.pts); });
+    var html = '<div class="hs-big">🏆</div>' +
+      '<div class="hs-banner hs-b-win">' + esc(win ? win.n : '—') + ' كسب اللعبة!</div>';
+    html += '<div class="hs-list">';
+    for (var j = 0; j < rank.length; j++) {
+      var p = rank[j];
+      html += '<div class="hs-p' + (p.uid === st.win ? ' hot' : '') + '">' +
+        '<span class="hs-p-tag">#' + (j + 1) + '</span>' +
+        '<span class="hs-p-n">' + esc(p.n) + '</span>' +
+        '<span class="hs-p-pts">' + p.pts + '</span></div>';
+    }
+    html += '</div>';
+    if (S.role === 'host') {
+      html += '<button class="hs-btn hs-btn-main" data-act="again">العبة تانية</button>';
+    } else {
+      html += '<div class="hs-hint">مستنيين صاحب الغرفة يبدأ لعبة جديدة…</div>';
+    }
+    html += '<button class="hs-btn hs-btn-line" data-act="exit">ارجع للرئيسية</button>' +
+      '<div class="hs-credit">صنع: <b>YasserElHadary</b></div>';
+    return html;
+  }
+
+  function closedView() {
+    var net = S.net;
+    var msg = net && net.status === 'error'
+      ? (net.micError || 'مش قادر أدخل الغرفة.')
+      : 'الاتصال بالغرفة فصل. اللعبة بتكمل لو رجعت تاني.';
+    return '<div class="hs-app">' + hdr(true) +
+      '<div class="hs-hero">📡</div>' +
+      '<div class="hs-title" style="font-size:24px">' + (net && net.status === 'error' ? 'مش لاقي الغرفة' : 'الاتصال فصل') + '</div>' +
+      '<div class="hs-warn">' + esc(msg) + '</div>' +
+      '<button class="hs-btn hs-btn-main" data-act="retry">جرّب تاني</button>' +
+      '<button class="hs-btn hs-btn-ghost" data-act="exit">ارجع للرئيسية</button></div>';
+  }
+
+  function loadingView() {
+    var net = S.net;
+    var txt = net && net.status === 'connecting'
+      ? 'بندوّر على الغرفة…' : 'بنجهّز الغرفة…';
+    return '<div class="hs-app">' + hdr(true) +
+      '<div class="hs-hero">🪑</div>' +
+      '<div class="hs-title" style="font-size:24px">' + txt + '</div>' +
+      '<div class="hs-hint">' + esc((net && net.hint) || 'ثانية واحدة…') + '</div>' +
+      '<div class="hs-code">' + esc(S.code || '·····') + '</div>' +
+      '<button class="hs-btn hs-btn-ghost" data-act="exit">إلغاء</button></div>';
+  }
+
+  function viewSolo() {
+    var s = S.solo;
+    if (!s) return viewHome();
+    if (s.ph === 'o') {
+      return '<div class="hs-app">' + hdr(false) +
+        '<div class="hs-big">🎯</div>' +
+        '<div class="hs-banner hs-b-win">خلصت بـ ' + s.pts + ' نقطة</div>' +
+        '<div class="hs-hint">جاوبت ' + s.n + ' سؤال</div>' +
+        '<button class="hs-btn hs-btn-main" data-act="solo-again">جرّب تاني</button>' +
+        '<button class="hs-btn hs-btn-ghost" data-act="solo-exit">ارجع للرئيسية</button></div>';
+    }
+    var q = s.q;
+    var html = '<div class="hs-app">' + hdr(false) +
+      '<div class="hs-banner hs-b-wait" style="display:flex;justify-content:space-between">' +
+      '<span>' + hearts(s.hp, 3) + '</span><span>🔥 ' + s.streak + '</span><span>' + s.pts + ' نقطة</span></div>';
+    if (q) {
+      html += '<div class="hs-card"><span class="hs-cat">' + esc(q.c) + '</span><p class="hs-q">' + esc(q.q) + '</p></div>';
+      html += '<div class="hs-timer"><div class="hs-tbar"><div class="hs-tfill" id="tfill"></div></div>' +
+        '<div class="hs-tnum" id="tnum">12</div></div>';
+      html += '<div class="hs-opts">';
+      for (var i = 0; i < q.o.length; i++) {
+        var cls = 'hs-opt';
+        if (s.ph === 'r') {
+          if (i === q.a) cls += ' is-right';
+          else if (s.res && s.res.pick === i) cls += ' is-wrong';
+          else cls += ' is-dim';
+        }
+        html += '<button class="' + cls + '" data-act="solo-ans" data-i="' + i + '"' + (s.ph === 'r' ? ' disabled' : '') + '>' +
+          '<span class="k">' + ['أ', 'ب', 'ج', 'د'][i] + '</span>' + esc(q.o[i]) + '</button>';
+      }
+      html += '</div>';
+    }
+    html += '<div class="hs-hint">' + (s.ph === 'r' ? (s.res && s.res.ok ? '✅ +' + s.res.pts : '❌') : 'الممارسة لوحدك — مفيش خروج، بس نقاط.') + '</div>';
+    return html + '</div>';
+  }
+
+  function settingsOverlay() {
+    return '<div class="hs-overlay" data-act="close-overlay"><div class="hs-modal" data-stop="1">' +
+      '<h3>الإعدادات</h3>' +
+      '<div class="hs-set"><div class="hs-set-t">الشكل</div><div class="hs-chips">' +
+      [['blue', 'أزرق'], ['green', 'أخضر'], ['purple', 'بنفسجي']].map(function (t) {
+        return '<button class="hs-chip' + (S.theme === t[0] ? ' on' : '') + '" data-act="theme" data-v="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="hs-set"><div class="hs-set-t">الصوت</div><div class="hs-chips">' +
+      '<button class="hs-chip' + (S.sound ? ' on' : '') + '" data-act="sound" data-v="1">موسيقى التنبيه</button>' +
+      '</div><div class="hs-hint">المايك في الزرار اللي فوق. لو المتصفح رفضه، اللعبة شغالة عادي بدون صوت.</div></div>' +
+      '<div class="hs-set"><div class="hs-set-t">اللينك</div><div class="hs-hint" style="direction:ltr;text-align:center">' +
+      esc(location.origin + location.pathname) + '</div></div>' +
+      '<button class="hs-btn hs-btn-main" data-act="close-overlay">تمام</button>' +
+      '</div></div>';
+  }
+
+  function exitOverlay() {
+    return '<div class="hs-overlay" data-act="close-overlay"><div class="hs-modal" data-stop="1">' +
+      '<h3>تخرج من الغرفة؟</h3>' +
+      '<div class="hs-hint">لو خرجت هتخرج من اللعبة الحالية.</div>' +
+      '<button class="hs-btn hs-btn-main" data-act="exit-yes">آه، خروج</button>' +
+      '<button class="hs-btn hs-btn-ghost" data-act="close-overlay">لا، كمل</button></div></div>';
+  }
+
+  function viewRoom() {
+    var st = S.st, net = S.net;
+    if (net && (net.status === 'error' || net.status === 'closed')) return closedView();
+    if (!st) return loadingView();
+    var body;
+    if (st.ph === 'l') body = lobbyView(st);
+    else if (st.ph === 't') body = turnView(st);
+    else if (st.ph === 'r') body = revealView(st);
+    else body = overView(st);
+    return '<div class="hs-app">' + hdr(true) + body + '</div>';
+  }
+
+  function render() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    var html;
+    if (S.view === 'home') html = viewHome();
+    else if (S.view === 'solo') html = viewSolo();
+    else html = viewRoom();
+    if (S.overlay === 'settings') html += settingsOverlay();
+    if (S.overlay === 'exit') html += exitOverlay();
+    if (S.toast) html += '<div class="hs-toast">' + esc(S.toast) + '</div>';
+    app.innerHTML = html;
+    var ni = document.getElementById('nameIn');
+    if (ni && !S.name) { try { ni.focus(); } catch (e) {} }
+    paint(Date.now());
+  }
+
+  /* ---------- الأحداث ---------- */
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'nameIn') S.name = e.target.value.trim();
+    if (e.target.id === 'codeIn') S.code = e.target.value.replace(/[^0-9]/g, '').slice(0, 5);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'codeIn') {
+      e.preventDefault();
+      doJoin(S.code);
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+
+    if (act === 'close-overlay') {
+      if (e.target.closest('[data-stop]') && e.target !== el) return;
+      S.overlay = null; render(); return;
+    }
+
+    switch (act) {
+      case 'host': doHost(); break;
+      case 'join': doJoin(S.code); break;
+      case 'solo': soloStart(); break;
+      case 'solo-ans': soloAnswer(Number(el.getAttribute('data-i'))); break;
+      case 'solo-again': soloStart(); break;
+      case 'solo-exit': S.view = 'home'; S.solo = null; render(); break;
+
+      case 'start':
+        if (S.role !== 'host' || !S.state) break;
+        if (S.state.players.length < 2) { toast('محتاج لاعب تاني على الأقل'); break; }
+        C.start(S.state, Date.now(), QS);
+        if (S.net) { S.net.started = true; S.net.ctl({ t: 'go' }); }
+        sfx('go');
+        syncHost();
+        break;
+
+      case 'ans': {
+        var i = Number(el.getAttribute('data-i'));
+        if (S.role === 'host') {
+          var r = C.answer(S.state, S.uid, i, Date.now());
+          if (r.ok) { sfx(r.right ? 'right' : 'wrong'); syncHost(); }
+        } else if (S.net) {
+          S.net.sendGame({ a: 'ans', c: i });
+          el.disabled = true;
+          el.classList.add('is-mine');
+        }
+        break;
+      }
+
+      case 'steal':
+        if (S.role === 'host') {
+          if (C.steal(S.state, S.uid, Date.now())) { sfx('steal'); syncHost(); }
+        } else if (S.net) {
+          S.net.sendGame({ a: 'steal' });
+          el.disabled = true;
+        }
+        break;
+
+      case 'again':
+        if (S.role === 'host' && S.state) {
+          C.start(S.state, Date.now(), QS);
+          S.net.started = true; S.net.ctl({ t: 'go' });
+          sfx('go'); syncHost();
+        } else if (S.net) S.net.sendGame({ a: 'again' });
+        break;
+
+      case 'set-t':
+        if (S.role === 'host' && S.state) { C.opt(S.state, 't', Number(el.getAttribute('data-v'))); syncHost(); }
+        break;
+      case 'set-hp':
+        if (S.role === 'host' && S.state) { C.opt(S.state, 'hp', Number(el.getAttribute('data-v'))); syncHost(); }
+        break;
+      case 'set-q':
+        if (S.role === 'host' && S.state) { C.opt(S.state, 'q', Number(el.getAttribute('data-v'))); syncHost(); }
+        break;
+
+      case 'mic': toggleMic(); break;
+      case 'gear': S.overlay = 'settings'; render(); break;
+      case 'exit':
+        if (S.view === 'room') { S.overlay = 'exit'; render(); }
+        else { S.view = 'home'; S.solo = null; S.overlay = null; render(); }
+        break;
+      case 'exit-yes': S.overlay = null; leaveRoom(); break;
+
+      case 'retry':
+        if (S.code) { var c = S.code; leaveRoom(true); doJoin(c); }
+        else { S.view = 'home'; render(); }
+        break;
+
+      case 'theme':
+        S.theme = el.getAttribute('data-v'); ls('hs_theme', S.theme); render(); break;
+      case 'sound':
+        S.sound = !S.sound; ls('hs_sound', S.sound ? '1' : '0'); render(); break;
+
+      case 'copy': {
+        var link = shareLink();
+        var done = function () { toast('اتنسخ ✅'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(done, function () { toast(link); });
+        } else {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = link; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); ta.remove(); done();
+          } catch (err) { toast(link); }
+        }
+        break;
+      }
+
+      case 'share': {
+        var url = shareLink();
+        var text = 'تعالى نلعب الكرسي الساخن 🔥 الكود: ' + S.code;
+        if (navigator.share) {
+          navigator.share({ title: 'الكرسي الساخن', text: text, url: url }).catch(function () {});
+        } else {
+          toast('الكود: ' + S.code);
+        }
+        break;
+      }
+    }
+  });
+
+  /* ---------- البداية ---------- */
+  var qp = new URLSearchParams(location.search || '');
+  var room = (qp.get('room') || '').replace(/[^0-9]/g, '').slice(0, 5);
+  if (room.length === 5) S.code = room;
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) paint(Date.now());
+  });
+
+  window.__hs = S; /* للتشخيص */
+  window.__hss = syncHost;
+  window.__hsr = render;
+  render();
+})();
+
+</script>
+</body>
+</html>
